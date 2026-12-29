@@ -1,0 +1,1828 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UMakan Ops</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="logo-mark.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: sticky header with weather switch, tab bar, then the tab's content. Built for a
+   laptop; tables scroll sideways on a phone. Order details open in a dialog. */
+:root{
+  --bg:#EEF0F3; --app:#FFFFFF; --ink:#111111; --muted:#5E6470; --faint:#8A909B; --line:#E6E8EC; --chip:#F2F3F5;
+  --navy:#012466; --navy-2:#0B3A8F; --sun:#FBB701; --sun-soft:#FFF3CC;
+  --ok:#0E7A3E; --ok-soft:#E3F4EA; --warn:#B4520A; --warn-soft:#FDEBDD; --bad:#B42318; --bad-soft:#FDE7E5;
+  --font:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.15}
+h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:17px;font-weight:800}
+p{margin:0}
+.muted{color:var(--muted)} .faint{color:var(--faint)} .small{font-size:13px} .num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border:0;border-radius:10px;background:var(--ink);color:#fff;font-weight:700;padding:0 14px;white-space:nowrap}
+.btn.navy{background:var(--navy)} .btn.ghost{background:var(--chip);color:var(--ink)} .btn.danger{background:var(--bad-soft);color:var(--bad)} .btn.ok{background:var(--ok-soft);color:var(--ok)}
+.btn.block{width:100%;min-height:52px;font-size:16px}
+.link{background:none;border:0;padding:0;color:var(--navy-2);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+
+.top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff}
+.top .wrap{display:flex;align-items:center;gap:14px;min-height:64px;flex-wrap:wrap;padding-block:8px}
+.top img{height:34px;filter:brightness(0) invert(1)}
+.top h1{font-size:19px;flex:1}
+.top .link{color:#fff}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#C9D3EA}
+.live::before{content:"";width:9px;height:9px;border-radius:99px;background:#8A909B}
+.live.on::before{background:#3DDC84} .live.off{color:#FFB4A9} .live.off::before{background:#FF6B57}
+.row{display:flex;align-items:center;gap:10px}
+.switch{width:52px;height:32px;border-radius:999px;border:0;background:#C7CBD3;position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:999px;background:#fff;transition:left .15s}
+.switch[aria-checked="true"]{background:var(--sun)}
+.switch[aria-checked="true"]::after{left:23px}
+
+.tabs{display:flex;gap:8px;padding:12px 0;overflow-x:auto}
+.chip{flex:none;border:0;background:var(--app);border-radius:999px;padding:0 16px;min-height:40px;font-weight:600;font-size:14px;box-shadow:0 0 0 1px var(--line) inset}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;box-shadow:none}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:99px;background:var(--sun);color:var(--ink);font-size:12px;font-weight:800;padding:0 6px;margin-left:4px}
+
+main{padding-bottom:60px;display:flex;flex-direction:column;gap:16px}
+main>*{min-width:0}   /* let wide tables scroll inside their panel instead of widening the page */
+.banner{border-radius:12px;padding:12px 14px;font-weight:600;font-size:14px;background:var(--warn-soft);color:var(--warn)}
+.banner.bad{background:var(--bad-soft);color:var(--bad);display:flex;flex-direction:column;gap:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--app);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi .v{font-size:24px;font-weight:800}
+.kpi .k{font-size:13px;color:var(--muted)}
+.kpis.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:760px){.kpis.six{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.periodbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.periodbar .input{max-width:170px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.filters .input{min-width:160px;max-width:240px}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-size:11px;fill:var(--muted)}
+.toplist{list-style:none;margin:0;padding:0}
+.toplist li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.toplist li:first-child{border-top:0}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--navy);font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+.panel{background:var(--app);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.panel-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:14px 16px}
+.alerts{display:flex;flex-direction:column;gap:8px}
+.alert{display:flex;align-items:center;gap:12px;background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px}
+.alert span{flex:1}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-top:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;background:#FAFBFC}
+td.wrap-cell{white-space:normal;min-width:160px}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer} tr.click:hover td{background:#FAFBFC}
+.empty{color:var(--faint);font-size:14px;padding:18px 16px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:999px;background:currentColor}
+.p-pending_payment{background:var(--chip);color:var(--muted)}.p-paid{background:var(--sun-soft);color:#6B4E00}.p-preparing{background:#E6EEFF;color:var(--navy-2)}
+.p-ready{background:#EDE6FF;color:#5B2BB5}.p-picked_up{background:#E6EEFF;color:var(--navy)}.p-delivered{background:var(--ok-soft);color:var(--ok)}
+.p-refunded,.p-cancelled,.p-rejected,.p-suspended,.p-off{background:var(--bad-soft);color:var(--bad)}
+.p-pending{background:var(--sun-soft);color:#6B4E00}.p-active,.p-on{background:var(--ok-soft);color:var(--ok)}
+.st{color:var(--sun);letter-spacing:1px;white-space:nowrap}
+.split{display:flex;flex-direction:column;gap:4px}
+.split .trow{display:flex;justify-content:space-between;gap:12px}
+.split .tot{font-weight:800;border-top:1px solid var(--line);padding-top:6px;margin-top:2px}
+.timeline{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.timeline li{display:flex;gap:10px;align-items:center}
+.timeline .dot{width:10px;height:10px;border-radius:99px;background:var(--ink);flex:none}
+
+.auth{max-width:420px;margin:40px auto;background:var(--app);border-radius:24px;padding:28px 22px;display:flex;flex-direction:column;gap:18px;box-shadow:0 20px 60px rgba(1,36,102,.12)}
+.auth .logo{width:150px;align-self:center}
+.auth .or{display:flex;align-items:center;gap:10px;color:var(--faint,#8a93a6);font-size:13px}
+.auth .or::before,.auth .or::after{content:"";flex:1;height:1px;background:var(--line)}
+.btn.google{display:flex;align-items:center;justify-content:center;gap:10px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:600;font-size:14px}
+.input{display:flex;align-items:center;background:var(--chip);border-radius:10px;min-height:48px;padding:0 12px;gap:6px;border:2px solid transparent}
+.input:focus-within{border-color:var(--ink);background:#fff}
+.input input{border:0;background:transparent;outline:none;flex:1;min-width:0;font-size:16px;padding:10px 0}
+.otp{letter-spacing:.5em;font-size:22px !important;font-weight:700}
+.err{color:var(--bad);font-size:13.5px}
+.sample{font-size:11.5px;font-weight:700;color:var(--muted);background:var(--chip);border-radius:6px;padding:2px 6px}
+.center{display:flex;flex-direction:column;align-items:center;gap:12px;padding:60px 16px;text-align:center}
+.spinner{width:40px;height:40px;border-radius:999px;border:4px solid var(--line);border-top-color:var(--navy);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:min(520px,calc(100% - 32px));background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;font-weight:600;font-size:14px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast.bad{background:var(--bad)}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:grid;place-items:center;padding:16px;overflow-y:auto}
+.sheet{background:#fff;width:100%;max-width:460px;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.sheet.wide{max-width:760px}
+.sheet .cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:640px){.sheet .cols2{grid-template-columns:minmax(0,1fr)}}
+.sheet h3{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}
+
+/* Shop editor */
+.back{display:inline-flex;align-items:center;gap:6px}
+.shopform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1fr) 110px 110px auto;gap:10px;align-items:end;padding:0 16px 16px}
+@media (max-width:900px){.shopform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.shopform .btn{grid-column:1/-1}}
+.feegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:0 16px 16px}
+.dropform{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.1fr) 140px 140px auto auto;gap:10px;align-items:end;padding:0 16px 12px}
+@media (max-width:980px){.dropform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dropform .btnrow{grid-column:1/-1}}
+.dropform select,.distpick select{border:0;background:transparent;outline:none;flex:1;min-width:0;font-size:16px;padding:10px 0;font-family:inherit}
+.check{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;min-height:48px}
+.check input{width:20px;height:20px}
+.btnrow{display:flex;gap:8px}
+.panel-h.stack{flex-direction:column;align-items:flex-start;gap:4px}
+.distpick{max-width:360px;padding:0 16px 12px}
+.distin{width:120px;min-height:40px;margin-left:auto}
+.distin input{text-align:right;padding:6px 0}
+.distin.set{background:var(--sun-soft)}
+tr.editing td{background:var(--sun-soft)}
+tr.faded td{color:var(--faint)}
+.feegrid .input input{width:100%}
+@media (max-width:700px){.feegrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.input select{border:0;background:transparent;outline:none;flex:1;min-width:0;font-size:15px;padding:10px 0}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 120px 210px 52px 44px;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
+@media (max-width:700px){.item{grid-template-columns:minmax(0,1fr) 110px}.item .prices{grid-column:1}.item .switch{justify-self:end}}
+.item .input{min-height:44px}
+.item .input input{font-size:15px;padding:8px 0}
+.switch.green[aria-checked="true"]{background:var(--ok)}
+.iconbtn{width:44px;height:44px;border-radius:999px;border:0;background:var(--chip);display:grid;place-items:center;font-size:20px;font-weight:700}
+.iconbtn.del{color:var(--bad)}
+.addform{display:grid;grid-template-columns:minmax(0,1fr) 140px 140px auto;gap:10px;align-items:end;padding:16px;border-top:1px solid var(--line)}
+@media (max-width:700px){.addform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addform .field:first-child,.addform .btn{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast-root" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+/* UMakan ops (admin) page, connected to the Supabase backend.
+   Reads: my_account(), admin_orders, order_lines, order_events, payments, runners, vendors, platform_settings, refunds,
+          staff_reports(), staff_report(), order_refunds(), refunds_waiting(), chat_history(), problem-photos (signed links).
+   Changes: refund_request, refund_decide, report_resolve, chat_send (help), admin_update_refund_cap, admin_set_weather,
+          admin_set_runner_status, admin_set_vendor_active, team_*.
+   Live: private channels 'admin' (every order change), 'support' (reports, refunds, help messages), order:/help:<id>
+   while an order or report is open, and public 'announcements'. */
+
+const CFG = window.UMAKAN_CONFIG;
+// Own storage key, so signing in here doesn't sign out the vendor console in the same browser.
+const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { storageKey: 'umakan-admin-auth', flowType: 'pkce' } });
+const IS_LOCAL = /127\.0\.0\.1|localhost/.test(CFG.supabaseUrl);
+const ACTIVE = ['paid', 'preparing', 'ready', 'picked_up'];
+const GATEWAY_EST = 0.015;   // used when the gateway hasn't reported its fee yet
+
+const S = {
+  loading: true,
+  auth: { step: 'phone', phone: '', code: '', norm: '', err: '', busy: false },
+  account: null, settings: null,
+  orders: [], runners: [], vendors: [], applications: [],
+  reports: [], resolved: [], waiting: [], itemRefunds: [],
+  extra: {},   // orders opened from the Help tab that aren't in today's list   // Help tab; item refunds on today's delivered orders
+  locForm: null,   // shop editor map location { lat, lng, err }
+  tab: 'live', live: 'connecting',
+  shopId: null, shopForm: null, shopMenu: [],   // shop editor (tab 'shop')
+  newItem: { name: '', price: '', section: 'food', err: '' },
+  bonuses: [],                 // rider bonuses earned today (runner_bonuses)
+  feeForm: null, feeLog: [],   // Fees tab: the form as typed (percent and RM strings), recent changes
+  drops: [], dropForm: null, distShop: null, dists: [],   // Locations tab: every location, the add/edit form, the shop picked for distances
+  sheet: null,          // { kind: 'order', id, detail } | { kind: 'confirm', ... }
+  team: [], teamLog: [], teamForm: { phone: '', name: '', role: 'support', err: '' },   // Team tab (superadmins)
+  sys: null, itOrders: [],   // System tab; the bare order list the IT Developer sees on Live
+  // Dashboard and Order history (superadmins): the period picked, filters, and order_history() for it.
+  dash: { preset: '7d', from: '', to: '', data: null, busy: false, err: '', seq: 0 },
+  history: { preset: '7d', from: '', to: '', vendor: '', runner: '', status: '', view: 'orders', data: null, busy: false, err: '', seq: 0 },
+};
+
+/* ---------- Helpers ---------- */
+const app = document.getElementById('app');
+const toastRoot = document.getElementById('toast-root');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => 'RM' + Number(n || 0).toFixed(2);
+const r2 = n => Math.round(n * 100) / 100;
+const hhmm = t => t ? new Date(t).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' }) : '';
+const day = t => t ? new Date(t).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const orderNo = o => 'UM-' + o.order_no;
+function normPhone(raw) {
+  let d = String(raw).replace(/\D/g, '');
+  if (d.startsWith('60')) d = d.slice(2);
+  if (d.startsWith('0')) d = d.slice(1);
+  return /^1\d{8,9}$/.test(d) ? d : null;
+}
+// Admin Ops staff roles (public.admin_role). Each sees only its own tabs; the server enforces the same split.
+const ROLE_LABEL = { superadmin: 'Superadmin', admin: 'Admin', it_dev: 'IT Developer', support: 'Customer service' };
+const TABS_FOR = { superadmin: ['dash', 'live', 'help', 'money', 'history', 'fees', 'locations', 'runners', 'shops', 'apps', 'team', 'system'],
+                   admin: ['dash', 'live', 'help', 'money', 'history', 'fees', 'locations', 'runners', 'shops', 'apps', 'system'],
+                   support: ['live', 'help'], it_dev: ['live', 'system'] };
+const role = () => S.account?.staff_role || null;
+const isSuper = () => role() === 'superadmin' || role() === 'admin';   // full Ops access (only the superadmin also has Team)
+const fmtPhone = p => '+60 ' + p.slice(0, 2) + '-' + p.slice(2, p.length - 4) + ' ' + p.slice(-4);
+const STATUS = { pending_payment: 'Awaiting payment', paid: 'Waiting for shop', preparing: 'Preparing', ready: 'Ready for pickup',
+                 picked_up: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled', refunded: 'Refunded',
+                 pending: 'Waiting for approval', active: 'Active', suspended: 'Suspended', rejected: 'Rejected', on: 'On the app', off: 'Off the app' };
+// Refund policy: buyers get their money back within REFUND_DAYS working days (Mon–Fri).
+const REFUND_DAYS = 3;
+function refundDue(from) {
+  const d = new Date(from || Date.now());
+  for (let n = 0; n < REFUND_DAYS;) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n++; }
+  return d.toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+// cancel_reason codes in words; anything else is an admin's own refund reason.
+const REASON = { buyer_cancelled: 'The buyer cancelled before the shop accepted', vendor_rejected: 'The shop rejected it', vendor_no_response: 'The shop didn’t respond in time',
+  payment_failed: 'The payment failed', payment_timeout: 'Not paid in time' };
+const pill = st => `<span class="pill p-${st}">${STATUS[st] || esc(st)}</span>`;
+const stars = (sum, n) => n ? `<span class="st">★</span> <span class="num">${(sum / n).toFixed(1)}</span> <span class="small faint num">(${n})</span>` : '<span class="faint small">No ratings</span>';
+function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+const isToday = t => t && new Date(t) >= startOfToday();
+const gateway = o => o.gateway_fee != null ? Number(o.gateway_fee) : r2(o.total * GATEWAY_EST);
+// The money split, from the amounts saved on the order.
+const split = o => ({
+  vendorCharge: r2(o.vendor_commission),                       // taken from the shop's price
+  serviceFee: r2(Number(o.service_fee || 0) + o.items_buyer_price - o.items_vendor_price),   // the buyer's service fee (+ any old % markup)
+  deliveryShare: r2(o.delivery_fee - o.runner_payout),
+});
+
+async function call(promise) { const { data, error } = await promise; if (error) throw error; return data; }
+function friendly(e) {
+  if (!e) return 'Something went wrong.';
+  if (e.code === '23505') return 'That name is already used on this menu.';
+  if (e.code === '23514') return 'Check the name (2 to 40 characters) and price (RM0.50 to RM200.00).';
+  if (e.code === '42501') return 'You don’t have permission to do that.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(e.message || '')) return 'Can’t reach UMakan. Check your internet connection.';
+  return e.message || 'Something went wrong.';
+}
+function toast(msg, bad = false) {
+  toastRoot.innerHTML = `<div class="toast ${bad ? 'bad' : ''}" role="status">${esc(msg)}</div>`;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { toastRoot.innerHTML = ''; }, 3500);
+}
+async function act(fn, okMsg) {
+  try { await fn(); if (okMsg) toast(okMsg); }
+  catch (e) { toast(friendly(e), true); }
+}
+
+/* ---------- Loading data ---------- */
+async function loadOrders() {
+  const since = startOfToday().toISOString();
+  S.orders = await call(sb.from('admin_orders').select('*')
+    .or(`created_at.gte."${since}",status.in.(${ACTIVE.join(',')})`)
+    .order('created_at', { ascending: false }));
+  S.bonuses = await call(sb.from('runner_bonuses').select('runner_id,milestone,amount,created_at').gte('created_at', since).order('created_at'));
+}
+async function loadHelp() {
+  [S.reports, S.resolved, S.waiting] = await Promise.all([
+    call(sb.rpc('staff_reports', { p_status: 'open' })), call(sb.rpc('staff_reports', { p_status: 'resolved' })), call(sb.rpc('refunds_waiting'))]);
+}
+// Item refunds on today's delivered orders, for Money today (superadmin).
+async function loadItemRefunds() {
+  const ids = S.orders.filter(o => o.status === 'delivered' && isToday(o.delivered_at)).map(o => o.id);
+  S.itemRefunds = ids.length ? await call(sb.from('refunds').select('order_id,buyer_amount,vendor_amount,platform_amount')
+    .eq('status', 'done').eq('kind', 'items').in('order_id', ids)) : [];
+}
+async function loadReportDetail(id) {
+  const r = await call(sb.rpc('staff_report', { p_report: id }));
+  const [lines, help, delivery, refunds, photos] = await Promise.all([
+    call(sb.from('order_lines').select('id,name,qty,unit_buyer_price').eq('order_id', r.order_id)),
+    call(sb.rpc('chat_history', { p_order: r.order_id, p_kind: 'help' })),
+    call(sb.rpc('chat_history', { p_order: r.order_id, p_kind: 'delivery' })),
+    call(sb.rpc('order_refunds', { p_order: r.order_id })),
+    r.photo_paths.length ? call(sb.storage.from('problem-photos').createSignedUrls(r.photo_paths, 600)) : [],
+  ]);
+  return { r, lines, help, delivery, refunds, photos: photos.map(p => p.signedUrl).filter(Boolean) };
+}
+async function loadRunners() {
+  S.runners = await call(sb.from('runners').select('user_id,full_name,short_name,matric_no,status,vehicle,plate_no,bank_name,bank_account,is_online,rating_sum,rating_count,created_at,approved_at')
+    .order('created_at', { ascending: false }));
+}
+async function loadVendors() {
+  S.vendors = await call(sb.from('vendors').select('id,name,business_name,place,category,prep_min_minutes,prep_max_minutes,is_open,is_active,rating_sum,rating_count,lat,lng,ssm_number,owner_name').order('name'));
+}
+async function loadApplications() {
+  S.applications = await call(sb.from('vendor_applications').select('*').order('created_at', { ascending: false }).limit(200));
+}
+async function loadShopMenu() {
+  S.shopMenu = await call(sb.from('menu_items').select('id,name,section,price,is_available,sort_order')
+    .eq('vendor_id', S.shopId).is('deleted_at', null).order('section').order('sort_order').order('name'));
+}
+async function openShop(id) {
+  S.shopId = id; S.tab = 'shop'; S.newItem = { name: '', price: '', section: 'food', err: '' };
+  const v = S.vendors.find(x => x.id === id);
+  S.shopForm = { name: v.name, place: v.place, category: v.category, prep_min: v.prep_min_minutes, prep_max: v.prep_max_minutes, err: '' };
+  S.locForm = { lat: v.lat ?? '', lng: v.lng ?? '', err: '' };
+  render();
+  await act(async () => { await loadShopMenu(); render(); });
+}
+async function loadDrops() {
+  S.drops = await call(sb.from('drop_points').select('id,type,name,lat,lng,is_active,sort_order').order('sort_order'));
+}
+async function loadDists() {
+  S.dists = await call(sb.rpc('admin_distances'));
+  if (!S.vendors.some(v => v.id === S.distShop)) S.distShop = S.vendors[0]?.id ?? null;
+}
+async function loadFeeLog() {
+  const rows = await call(sb.from('settings_changes').select('*').order('changed_at', { ascending: false }).limit(30));
+  const ids = [...new Set(rows.map(r => r.changed_by).filter(Boolean))];
+  const names = ids.length ? await call(sb.from('profiles').select('id,display_name').in('id', ids)) : [];
+  S.feeLog = rows.map(r => ({ ...r, who: names.find(n => n.id === r.changed_by)?.display_name || 'An admin' }));
+}
+// Whether push notifications are going out (null until loaded, or if the check itself fails).
+async function loadPush() {
+  try { S.push = await call(sb.rpc('admin_push_health')); } catch { S.push = null; }
+}
+async function loadTeam() {
+  S.team = await call(sb.rpc('team_list'));
+  const rows = await call(sb.from('staff_audit').select('*').order('id', { ascending: false }).limit(30));
+  const ids = [...new Set(rows.flatMap(r => [r.actor, r.target]).filter(Boolean))];
+  const names = ids.length ? await call(sb.from('profiles').select('id,display_name').in('id', ids)) : [];
+  const who = id => S.team.find(t => t.user_id === id)?.display_name || names.find(n => n.id === id)?.display_name || 'Someone';
+  S.teamLog = rows.map(r => ({ ...r, actorName: who(r.actor), targetName: who(r.target) }));
+}
+async function loadSystem() { S.sys = await call(sb.rpc('system_health')); S.push = S.sys.push; }
+async function loadItOrders() { S.itOrders = await call(sb.rpc('staff_live_orders')); }
+async function loadSettings() {
+  S.settings = await call(sb.from('platform_settings').select('*').single());
+}
+async function loadOrderDetail(id) {
+  const [lines, events, chat, refunds, payments] = await Promise.all([
+    call(sb.from('order_lines').select('name,qty,unit_buyer_price,unit_vendor_price').eq('order_id', id)),
+    call(sb.from('order_events').select('to_status,note,created_at').eq('order_id', id).order('id')),
+    isSuper() || role() === 'support' ? call(sb.rpc('chat_history', { p_order: id })) : null,
+    isSuper() || role() === 'support' ? call(sb.rpc('order_refunds', { p_order: id })) : [],
+    isSuper() ? call(sb.from('payments').select('provider,provider_ref,amount,gateway_fee,status,created_at').eq('order_id', id).order('created_at')) : [],
+  ]);
+  return { lines, events, chat, refunds, payments };
+}
+let reloadTimer;
+function reloadSoon(what = ['orders']) {
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => act(async () => {
+    await Promise.all(what.map(w => ({ orders: loadOrders, runners: loadRunners, vendors: loadVendors, settings: loadSettings, applications: loadApplications, feelog: loadFeeLog, push: loadPush, drops: loadDrops, dists: loadDists, team: loadTeam, system: loadSystem, itorders: loadItOrders, help: loadHelp }[w]())));
+    if (isSuper() && what.includes('orders')) await loadItemRefunds();
+    if (S.sheet?.kind === 'order') S.sheet.detail = await loadOrderDetail(S.sheet.id);
+    if (S.sheet?.kind === 'report') S.sheet.detail = await loadReportDetail(S.sheet.id);
+    render();
+  }), 150);
+}
+
+/* ---------- Live channels ---------- */
+let chans = [];
+function subscribe() {
+  chans.forEach(c => sb.removeChannel(c));
+  S.live = 'connecting';
+  chans = [
+    sb.channel('admin', { config: { private: true } })
+      .on('broadcast', { event: '*' }, m => {
+        if (m.event === 'vendor_application') { toast(`New shop application: ${m.payload.shop_name || m.payload.business_name}`); reloadSoon(['applications']); }
+        else reloadSoon(['orders']);
+      })
+      .subscribe(status => {
+        S.live = status === 'SUBSCRIBED' ? 'on' : ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status) ? 'off' : 'connecting';
+        if (status === 'SUBSCRIBED') reloadSoon(['orders']);
+        render();
+      }),
+    sb.channel('support', { config: { private: true } })
+      .on('broadcast', { event: '*' }, m => {
+        if (m.event === 'report_changed' && m.payload.status === 'open') toast('New problem report from a buyer.');
+        if (m.event === 'refund_changed' && m.payload.status === 'awaiting_approval' && isSuper()) toast('A refund is waiting for your approval (Help tab).');
+        if (m.event === 'help_message' && m.payload.sender_role === 'buyer' && !(S.sheet?.kind === 'report' && S.sheet.orderId === m.payload.order_id)) toast('New message in a help chat.');
+        reloadSoon(['help', 'orders']);
+      })
+      .subscribe(),
+    sb.channel('announcements')
+      .on('broadcast', { event: '*' }, () => reloadSoon(['settings', 'vendors']))
+      .subscribe(),
+  ];
+}
+// Runner applications and push health aren't broadcast, and alerts depend on the clock: refresh every minute.
+setInterval(() => {
+  if (document.hidden || !role()) return;
+  reloadSoon({ superadmin: ['orders', 'runners', 'applications', 'push', 'help'], support: ['orders', 'help'], it_dev: ['itorders', 'system'] }[isSuper() ? 'superadmin' : role()]);
+}, 60000);
+// The IT Developer has no live channel (it carries buyer names and money): refresh the order list every 30 s.
+setInterval(() => { if (role() === 'it_dev' && !document.hidden && S.tab === 'live') reloadSoon(['itorders']); }, 30000);
+
+/* ---------- Start / sign in ---------- */
+async function boot() {
+  S.loading = true; render();
+  try {
+    S.account = await call(sb.rpc('my_account'));
+    S.email = (await sb.auth.getUser()).data?.user?.email || '';
+    S.tab = (TABS_FOR[role()] || ['live'])[0];
+    if (isSuper()) {
+      await Promise.all([loadOrders(), loadRunners(), loadVendors(), loadSettings(), loadApplications(), loadPush(), loadHelp()]);
+      await loadItemRefunds();
+      subscribe();
+      loadPeriod('dash');
+    } else if (role() === 'support') {
+      await Promise.all([loadOrders(), loadVendors(), loadSettings(), loadHelp()]);
+      subscribe();
+    } else if (role() === 'it_dev') {
+      await Promise.all([loadSettings(), loadItOrders(), loadSystem()]);
+    }
+  } catch (e) { toast(friendly(e), true); }
+  S.loading = false; render();
+}
+function teardown() {
+  chans.forEach(c => sb.removeChannel(c)); chans = [];
+  Object.assign(S, { account: null, orders: [], runners: [], vendors: [], sheet: null, reports: [], resolved: [], waiting: [], itemRefunds: [],
+                     email: '', auth: { step: 'phone', phone: '', code: '', norm: '', err: '', busy: false } });
+}
+sb.auth.onAuthStateChange((event, session) => { if (session) sb.realtime.setAuth(session.access_token); });
+
+/* ---------- Views ---------- */
+function authView() {
+  const a = S.auth;
+  const demo = IS_LOCAL ? `<p class="small"><span class="sample">Local test</span> +60 19-876 5432, code <b class="num">246810</b></p>` : '';
+  if (a.step === 'phone') return `
+  <form class="auth" data-form="phone" novalidate>
+    <img class="logo" src="logo-full.webp" alt="UMakan">
+    <div style="text-align:center"><h1>UMakan ops</h1><p class="muted">For UMakan staff only.</p></div>
+    <div class="field"><label for="f-phone">Mobile number</label>
+      <div class="input"><b>+60</b><input id="f-phone" inputmode="tel" autocomplete="tel-national" placeholder="12-345 6789" value="${esc(a.phone)}"></div>
+      ${a.err ? `<p class="err" role="alert">${esc(a.err)}</p>` : `<p class="small faint">We’ll send a 6-digit code by SMS.</p>`}
+    </div>${demo}
+    <button class="btn block navy" type="submit" ${a.busy ? 'disabled' : ''}>${a.busy ? 'Sending…' : 'Continue'}</button>
+    <div class="or"><span>or</span></div>
+    <button class="btn block ghost google" type="button" data-act="google" ${a.busy ? 'disabled' : ''}>
+      <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.7l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>
+      Continue with Google</button>
+    <p class="small faint" style="text-align:center;margin:0">Staff only. Google sign-in gives no access until the superadmin adds you in Team.</p>
+  </form>`;
+  return `
+  <form class="auth" data-form="otp" novalidate>
+    <img class="logo" src="logo-full.webp" alt="UMakan">
+    <div><h1>Enter the 6-digit code</h1><p class="muted">Sent by SMS to <b class="num">${fmtPhone(a.norm)}</b></p></div>
+    <div class="field"><label for="f-otp">Code</label>
+      <div class="input"><input id="f-otp" class="otp num" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${esc(a.code)}"></div>
+      ${a.err ? `<p class="err" role="alert">${esc(a.err)}</p>` : ''}
+    </div>${demo}
+    <button class="btn block navy" type="submit" ${a.busy ? 'disabled' : ''}>${a.busy ? 'Checking…' : 'Sign in'}</button>
+    <button class="link" type="button" data-act="authBack">Use a different number</button>
+  </form>`;
+}
+
+function headerView() {
+  const liveTxt = { on: 'Live', off: 'Offline, retrying', connecting: 'Connecting…' }[S.live];
+  return `
+  <header class="top"><div class="wrap">
+    <img src="logo-mark.webp" alt=""><h1>UMakan ops</h1>
+    ${role() === 'it_dev' ? '<span class="live" role="status">Refreshes every 30 s</span>' : `<span class="live ${S.live}" role="status">${liveTxt}</span>`}
+    ${isSuper() ? `<div class="row"><span class="small">Weather mode</span>
+      <button class="switch" role="switch" aria-checked="${S.settings.weather_mode}" aria-label="Weather mode" data-act="weather"></button></div>` : ''}
+    <span class="small" style="color:rgba(255,255,255,.85)">${esc(S.account.display_name || '')} · ${ROLE_LABEL[role()]}</span>
+    <button class="link" data-act="signout">Sign out</button>
+  </div></header>`;
+}
+
+// Shown on every tab while push notifications aren't going out.
+function pushBanner() {
+  const p = S.push;
+  if (!p || p.ok) return '';
+  const lines = [];
+  if (p.stuck) lines.push(`Push notifications aren’t going out: ${p.stuck} waiting, the oldest for ${ago(p.oldest_waiting)}. Buyers and riders aren’t getting order updates on their phones.`);
+  if (p.failed_last_hour) lines.push(`${p.failed_last_hour} notification${p.failed_last_hour === 1 ? '' : 's'} failed after 3 tries in the last hour.`);
+  if (p.expired_last_hour) lines.push(`${p.expired_last_hour} notification${p.expired_last_hour === 1 ? '' : 's'} expired in the last hour without being sent.`);
+  if (p.sender_error) lines.push(`Last error from the sender: ${esc(p.sender_error)}`);
+  lines.push(IS_LOCAL ? 'Locally, run <b>scripts\\start-backend.ps1</b> to start the sender.' : 'Check the <b>send-push</b> function in Supabase.');
+  return `<div class="banner bad" role="alert" style="margin-bottom:14px">${lines.map(l => `<div>${l}</div>`).join('')}</div>`;
+}
+
+function stuckAlerts() {
+  const now = Date.now(), acceptMs = S.settings.vendor_accept_seconds * 1000, out = [];
+  S.orders.forEach(o => {
+    const v = esc(o.vendor_name);
+    if (o.status === 'paid' && now - new Date(o.paid_at) > acceptMs * 0.66)
+      out.push([o, `#${orderNo(o)}: ${v} hasn’t accepted after ${ago(o.paid_at)}. It refunds automatically at ${Math.round(acceptMs / 60000)} min.`]);
+    if (['preparing', 'ready'].includes(o.status) && !o.runner_id && now - new Date(o.accepted_at) > 10 * 60000)
+      out.push([o, `#${orderNo(o)}: no runner has taken this job for ${ago(o.accepted_at)}.`]);
+    if (o.status === 'ready' && now - new Date(o.ready_at) > 15 * 60000)
+      out.push([o, `#${orderNo(o)}: food has been waiting at ${v} for ${ago(o.ready_at)}.`]);
+    if (o.status === 'picked_up' && now - new Date(o.picked_up_at) > 30 * 60000)
+      out.push([o, `#${orderNo(o)}: ${esc(o.runner_name)} picked up ${ago(o.picked_up_at)} ago and hasn’t delivered.`]);
+  });
+  return out;
+}
+
+function orderRow(o, showWhen) {
+  return `<tr class="click" data-act="openOrder" data-v="${o.id}">
+    <td><b class="num">#${orderNo(o)}</b></td><td>${pill(o.status)}</td>
+    <td>${esc(o.vendor_name)}</td><td class="wrap-cell">${esc(o.drop_point_name)}</td>
+    <td>${esc(o.buyer_name)}</td><td>${o.runner_name ? esc(o.runner_name) : '<span class="faint">–</span>'}</td>
+    ${isSuper() ? `<td class="r num">${fmt(o.total)}</td>` : ''}<td class="num small muted">${showWhen(o)}</td></tr>`;
+}
+const orderHead = () => `<tr><th>Order</th><th>Status</th><th>Shop</th><th>Drop point</th><th>Buyer</th><th>Runner</th>${isSuper() ? '<th class="r">Total</th>' : ''}<th>Time</th></tr>`;
+
+function liveView() {
+  const active = S.orders.filter(o => ACTIVE.includes(o.status));
+  const done = S.orders.filter(o => !ACTIVE.includes(o.status) && isToday(o.created_at));
+  const delivered = S.orders.filter(o => o.status === 'delivered' && isToday(o.delivered_at));
+  const durs = delivered.map(o => (new Date(o.delivered_at) - new Date(o.paid_at)) / 60000);
+  const avg = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : null;
+  const refunded = S.orders.filter(o => o.status === 'refunded' && isToday(o.refunded_at)).length;
+  const alerts = stuckAlerts();
+  return `
+  ${S.settings.weather_mode ? `<p class="banner">Weather mode is on: every delivery fee includes the RM${Number(S.settings.surcharge).toFixed(2)} surcharge and runners see a safety notice.</p>` : ''}
+  <div class="kpis">
+    <div class="kpi"><span class="v num">${active.length}</span><span class="k">Active orders now</span></div>
+    <div class="kpi"><span class="v num">${delivered.length}</span><span class="k">Delivered today</span></div>
+    <div class="kpi"><span class="v num">${avg == null ? '–' : avg + ' min'}</span><span class="k">Average paid → delivered</span></div>
+    <div class="kpi"><span class="v num">${refunded}</span><span class="k">Refunded today</span></div>
+  </div>
+  ${alerts.length ? `<div class="alerts">${alerts.map(([o, msg]) => `<div class="alert"><span>${msg}</span><button class="btn ghost" data-act="openOrder" data-v="${o.id}">Open</button></div>`).join('')}</div>` : ''}
+  <section class="panel"><div class="panel-h"><h2>Active orders</h2><span class="small muted">Click an order for details and refunds</span></div>
+    ${active.length ? `<div class="tablewrap"><table>${orderHead()}${active.map(o => orderRow(o, x => ago(x.paid_at || x.created_at))).join('')}</table></div>` : '<p class="empty">No active orders right now.</p>'}
+  </section>
+  <section class="panel"><div class="panel-h"><h2>Finished today</h2><span class="small muted num">${done.length}</span></div>
+    ${done.length ? `<div class="tablewrap"><table>${orderHead()}${done.map(o => orderRow(o, x => hhmm(x.delivered_at || x.refunded_at || x.cancelled_at || x.created_at))).join('')}</table></div>` : '<p class="empty">Nothing finished yet today.</p>'}
+  </section>`;
+}
+
+function moneyView() {
+  const done = S.orders.filter(o => o.status === 'delivered' && isToday(o.delivered_at));
+  const T = f => r2(done.reduce((a, o) => a + Number(f(o)), 0));
+  // Item refunds (the order stays delivered): the buyer gets some back, the shop and UMakan give up their parts.
+  const RF = (id, k) => r2(S.itemRefunds.filter(x => !id || x.order_id === id).reduce((a, x) => a + Number(x[k]), 0));
+  const line = (k, v, cls = '') => `<div class="trow ${cls}"><span>${k}</span><span class="num">${v}</span></div>`;
+  const pct = x => Math.round(Number(x) * 100) + '%';
+  const s = S.settings;
+  const bonus = r2(S.bonuses.reduce((a, b) => a + Number(b.amount), 0));
+  const net = r2(T(o => o.platform_take - gateway(o)) - bonus - RF(null, 'platform_amount'));
+  const riderName = id => { const r = S.runners.find(x => x.user_id === id); return r ? (r.short_name || r.full_name) : 'A rider'; };
+  return `
+  <div class="kpis">
+    <div class="kpi"><span class="v num">${fmt(r2(T(o => o.total) - RF(null, 'buyer_amount')))}</span><span class="k">Buyers paid (${done.length} delivered${S.itemRefunds.length ? ', less item refunds' : ''})</span></div>
+    <div class="kpi"><span class="v num">${fmt(r2(T(o => o.vendor_payout) - RF(null, 'vendor_amount')))}</span><span class="k">Owed to shops</span></div>
+    <div class="kpi"><span class="v num">${fmt(r2(T(o => o.runner_payout) + bonus))}</span><span class="k">Owed to runners${bonus ? ' (incl. bonuses)' : ''}</span></div>
+    <div class="kpi"><span class="v num">${fmt(net)}</span><span class="k">UMakan net, to the fee fund</span></div>
+  </div>
+  <section class="panel" style="padding:16px"><h2 style="margin-bottom:10px">Where today’s money went</h2>
+    <div class="split" style="max-width:520px">
+      ${line('Buyers paid' + (S.itemRefunds.length ? ' (less item refunds)' : ''), fmt(r2(T(o => o.total) - RF(null, 'buyer_amount'))))}
+      ${line(`Shops receive (their prices less ${pct(s.vendor_rate)}${S.itemRefunds.length ? ', less item refunds' : ''})`, fmt(r2(T(o => o.vendor_payout) - RF(null, 'vendor_amount'))))}
+      ${line(s.delivery_share_mode === 'fixed' ? `Runners receive (delivery fees less ${fmt(s.delivery_share_fixed)} each)` : `Runners receive (${pct(1 - s.rider_rate)} of delivery fees)`, fmt(T(o => o.runner_payout)))}
+      ${line(`UMakan vendor charge (${pct(s.vendor_rate)})`, fmt(T(o => split(o).vendorCharge)))}
+      ${line('UMakan service fee (paid by buyers)', fmt(T(o => split(o).serviceFee)))}
+      ${line(`UMakan share of delivery fees (${shareTxt(s)})`, fmt(T(o => split(o).deliveryShare)))}
+      ${line('Payment gateway fees', '−' + fmt(T(gateway)))}
+      ${line(`Rider bonuses (${fmt(s.bonus_amount)} every ${s.bonus_every} deliveries a month)`, '−' + fmt(bonus))}
+      ${S.itemRefunds.length ? line(`Item refunds: ${fmt(RF(null, 'buyer_amount'))} back to buyers, of which the shops give up ${fmt(RF(null, 'vendor_amount'))} and UMakan`, '−' + fmt(RF(null, 'platform_amount'))) : ''}
+      ${line('UMakan net, to the student fee fund', fmt(net), 'tot')}
+    </div>
+    ${S.bonuses.length ? `<p class="small" style="margin-top:10px">Bonuses today: ${S.bonuses.map(b => `${esc(riderName(b.runner_id))} reached ${b.milestone} deliveries this month (${fmt(b.amount)})`).join('; ')}.</p>` : ''}
+    <p class="small faint" style="margin-top:10px">Gateway fees are estimated at ${GATEWAY_EST * 100}% until the payment gateway reports the real fee (Phase 6). Refunded orders aren’t counted; item refunds are taken off their order.</p>
+  </section>
+  <section class="panel"><div class="panel-h"><h2>By order</h2></div>
+    ${done.length ? `<div class="tablewrap"><table>
+      <tr><th>Order</th><th>Shop</th><th class="r">Buyer paid</th><th class="r">Shop</th><th class="r">Runner</th><th class="r">Vendor charge</th><th class="r">Service fee</th><th class="r">Delivery share</th><th class="r">Gateway</th><th class="r">UMakan net</th></tr>
+      ${done.map(o => { const p = split(o); return `<tr class="click" data-act="openOrder" data-v="${o.id}">
+        <td><b class="num">#${orderNo(o)}</b></td><td>${esc(o.vendor_name)}</td>
+        <td class="r num">${fmt(r2(o.total - RF(o.id, 'buyer_amount')))}</td><td class="r num">${fmt(r2(o.vendor_payout - RF(o.id, 'vendor_amount')))}</td><td class="r num">${fmt(o.runner_payout)}</td>
+        <td class="r num">${fmt(p.vendorCharge)}</td><td class="r num">${fmt(p.serviceFee)}</td><td class="r num">${fmt(p.deliveryShare)}</td>
+        <td class="r num">−${fmt(gateway(o))}</td><td class="r num"><b>${fmt(r2(o.platform_take - gateway(o) - RF(o.id, 'platform_amount')))}</b></td></tr>`; }).join('')}
+    </table></div>` : '<p class="empty">No delivered orders yet today.</p>'}
+  </section>`;
+}
+
+/* ---------- Dashboard and Order history ---------- */
+// Days are Kuala Lumpur days on the server; the presets use this browser's calendar (Malaysia).
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const PRESETS = [['today', 'Today'], ['7d', '7 days'], ['30d', '30 days'], ['month', 'This month'], ['last', 'Last month'], ['custom', 'Custom']];
+function presetRange(p) {
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  const back = n => { const x = new Date(t); x.setDate(x.getDate() - n); return x; };
+  const y = t.getFullYear(), m = t.getMonth();
+  return { today: [t, t], '7d': [back(6), t], '30d': [back(29), t], month: [new Date(y, m, 1, 12), t], last: [new Date(y, m - 1, 1, 12), new Date(y, m, 0, 12)] }[p];
+}
+const dayLabel = (s, year) => new Date(s + 'T12:00:00').toLocaleDateString('en-MY', year ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+const periodLabel = P => P.from === P.to ? dayLabel(P.from, true) : `${dayLabel(P.from)} – ${dayLabel(P.to, true)}`;
+
+async function loadPeriod(k) {
+  const P = S[k];
+  if (P.preset !== 'custom') [P.from, P.to] = presetRange(P.preset).map(ymd);
+  if (!P.from || !P.to) return;
+  if (P.from > P.to) { P.err = 'The start date must be on or before the end date.'; P.data = null; render(); return; }
+  const seq = ++P.seq;   // a slower, older request mustn't overwrite a newer one
+  P.busy = true; P.err = ''; render();
+  try {
+    const data = await call(sb.rpc('order_history', {
+      p_from: P.from, p_to: P.to,
+      p_vendor: k === 'history' && P.vendor || null, p_runner: k === 'history' && P.runner || null, p_status: k === 'history' && P.status || null,
+      p_with_orders: k === 'history' }));
+    if (seq === P.seq) P.data = data;
+  } catch (e) { if (seq === P.seq) { P.err = friendly(e); P.data = null; } }
+  if (seq === P.seq) { P.busy = false; render(); }
+}
+
+function periodBar(k) {
+  const P = S[k];
+  return `<div class="periodbar" role="group" aria-label="Period">
+    ${PRESETS.map(([p, l]) => `<button class="chip" data-act="period" data-k="${k}" data-v="${p}" aria-pressed="${P.preset === p}">${l}</button>`).join('')}
+    ${P.preset === 'custom' ? `<label class="input"><input id="f-${k}-from" type="date" data-period="${k}" data-end="from" value="${esc(P.from)}" max="${ymd(new Date())}" aria-label="From"></label>
+      <span class="small muted">to</span>
+      <label class="input"><input id="f-${k}-to" type="date" data-period="${k}" data-end="to" value="${esc(P.to)}" max="${ymd(new Date())}" aria-label="To"></label>` : ''}
+    ${P.from && P.to ? `<span class="small muted">${periodLabel(P)}${P.busy ? ' · Loading…' : ''}</span>` : ''}
+  </div>${P.err ? `<p class="small" style="color:var(--bad);margin:0 0 12px">${esc(P.err)}</p>` : ''}`;
+}
+
+function periodKpis(t) {
+  return `<div class="kpis six">
+    <div class="kpi"><span class="v num">${t.delivered}</span><span class="k">Orders delivered</span></div>
+    <div class="kpi"><span class="v num">${fmt(t.buyer_paid)}</span><span class="k">Buyers paid${Number(t.refund_shop) + Number(t.refund_umakan) ? ' (less item refunds)' : ''}</span></div>
+    <div class="kpi"><span class="v num">${fmt(t.shop)}</span><span class="k">Shops earned</span></div>
+    <div class="kpi"><span class="v num">${fmt(r2(Number(t.runner) + Number(t.bonus)))}</span><span class="k">Riders earned${Number(t.bonus) ? ` (incl. ${fmt(t.bonus)} bonuses)` : ''}</span></div>
+    <div class="kpi"><span class="v num">${fmt(t.refunds)}</span><span class="k">Refunds to buyers</span></div>
+    <div class="kpi"><span class="v num">${fmt(t.net)}</span><span class="k">UMakan net, to the fee fund</span></div>
+  </div>`;
+}
+
+// One table description, used for the page and the CSV: [heading, value, kind] where kind is 'rm', 'n' or text.
+const HIST_VIEWS = [['orders', 'By order'], ['shops', 'By shop'], ['riders', 'By rider'], ['buyers', 'By buyer']];
+function histTable(view, d) {
+  if (view === 'shops') return { rows: d.by_shop, cols: [['Shop', r => r.name], ['Orders', r => r.orders, 'n'], ['Buyers paid', r => r.buyer_paid, 'rm'],
+    ['Shop earned', r => r.shop, 'rm'], ['UMakan net', r => r.net, 'rm']] };
+  if (view === 'riders') return { rows: d.by_rider, cols: [['Rider', r => r.name || 'A rider'], ['Deliveries', r => r.orders, 'n'], ['Delivery pay', r => r.runner, 'rm'],
+    ['Bonuses', r => r.bonus, 'rm'], ['Earned', r => r.earned, 'rm']] };
+  if (view === 'buyers') return { rows: d.by_buyer, cols: [['Buyer', r => r.name], ['Orders delivered', r => r.orders, 'n'], ['Paid', r => r.paid, 'rm'],
+    ['Refunds', r => r.refunds, 'rm']] };
+  return { rows: d.orders, id: r => r.id, cols: [['Order', r => 'UM-' + r.order_no], ['Day', r => r.day], ['Shop', r => r.vendor_name], ['Rider', r => r.runner_name || ''],
+    ['Buyer', r => r.buyer_name], ['Status', r => STATUS[r.status] || r.status], ['Buyer paid', r => r.buyer_paid, 'rm'], ['Shop', r => r.shop, 'rm'],
+    ['Rider pay', r => r.runner, 'rm'], ['Gateway', r => r.gateway, 'rm'], ['Refunds', r => r.refunds, 'rm'], ['UMakan net', r => r.net, 'rm']] };
+}
+const HIST_SHOWN = 300;   // rows drawn on the page; the CSV has them all
+
+function historyView() {
+  const H = S.history, d = H.data;
+  const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
+  const statuses = ['delivered', 'refunded', 'cancelled', 'pending_payment', 'paid', 'preparing', 'ready', 'picked_up'];
+  let table = '';
+  if (d) {
+    const t = histTable(H.view, d), shown = t.rows.slice(0, HIST_SHOWN);
+    table = t.rows.length ? `<div class="tablewrap"><table>
+      <tr>${t.cols.map(([h, , k]) => `<th${k ? ' class="r"' : ''}>${h}</th>`).join('')}</tr>
+      ${shown.map(r => `<tr${t.id ? ` class="click" data-act="openOrder" data-v="${t.id(r)}"` : ''}>${t.cols.map(([, f, k], i) => {
+        const v = f(r);
+        return `<td${k ? ' class="r num"' : ''}>${k === 'rm' ? fmt(v) : i === 0 ? `<b${t.id ? ' class="num"' : ''}>${esc(v)}</b>` : esc(v)}</td>`; }).join('')}</tr>`).join('')}
+    </table></div>${t.rows.length > HIST_SHOWN ? `<p class="small muted" style="padding:10px 16px">Showing ${HIST_SHOWN} of ${t.rows.length}. The CSV has all of them.</p>` : ''}`
+      : '<p class="empty">Nothing in this period.</p>';
+  }
+  return `${periodBar('history')}
+  <div class="filters">
+    <label class="input"><select id="f-h-vendor" aria-label="Shop">${opt('', 'All shops', H.vendor)}${S.vendors.map(v => opt(v.id, v.name, H.vendor)).join('')}</select></label>
+    <label class="input"><select id="f-h-runner" aria-label="Rider">${opt('', 'All riders', H.runner)}${S.runners.filter(r => r.status !== 'pending' && r.status !== 'rejected').map(r => opt(r.user_id, r.short_name || r.full_name, H.runner)).join('')}</select></label>
+    <label class="input"><select id="f-h-status" aria-label="Status">${opt('', 'Any status', H.status)}${statuses.map(s => opt(s, STATUS[s], H.status)).join('')}</select></label>
+  </div>
+  ${d ? periodKpis(d.totals) : ''}
+  ${d && (H.vendor || H.status) && Number(d.totals.bonus) === 0 ? '<p class="small faint" style="margin:8px 0 0">Rider bonuses belong to no shop or order status, so they’re left out of these filtered totals.</p>' : ''}
+  <section class="panel" style="margin-top:12px"><div class="panel-h" style="flex-wrap:wrap;gap:8px">
+      <div class="periodbar" style="margin:0">${HIST_VIEWS.map(([v, l]) => `<button class="chip" data-act="histView" data-v="${v}" aria-pressed="${H.view === v}">${l}</button>`).join('')}</div>
+      <button class="btn ghost" data-act="csv" ${d ? '' : 'disabled'}>Download CSV</button></div>
+    ${d ? table : `<p class="empty">${H.busy ? 'Loading…' : 'Choose a period.'}</p>`}
+  </section>
+  <p class="small faint" style="margin-top:10px">An order counts on the day it was delivered (or refunded or cancelled), in Malaysia time. Money counts only delivered orders; item refunds are taken off their order and full refunds show under Refunds. Gateway fees are the real fee where the gateway reported one, otherwise an estimate of ${GATEWAY_EST * 100}%.</p>`;
+}
+
+// The visible table as a CSV file, built here (nothing is stored on the server).
+function downloadCsv() {
+  const H = S.history, d = H.data;
+  if (!d) return;
+  const t = histTable(H.view, d);
+  // Quote every cell; a name starting with = + - @ would run as a formula in a spreadsheet, so it gets a leading '.
+  const cell = (v, k) => { let s = k === 'rm' ? Number(v || 0).toFixed(2) : String(v ?? ''); if (!k && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const lines = [t.cols.map(([h]) => cell(h)).join(','), ...t.rows.map(r => t.cols.map(([, f, k]) => cell(f(r), k)).join(','))];
+  const blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `umakan-${H.view}-${H.from}-to-${H.to}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// UMakan net per day as bars (negative days go below the line), with each day's delivered orders.
+function netChart(days) {
+  const W = 720, H = 220, L = 56, R = 8, T = 18, B = 30, n = days.length;
+  const nets = days.map(x => Number(x.net));
+  const hi = Math.max(0, ...nets), lo = Math.min(0, ...nets), span = (hi - lo) || 1;
+  const y = v => T + (hi - v) / span * (H - T - B), step = (W - L - R) / n, bw = Math.max(1, step * 0.7);
+  const ticks = n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1];
+  const total = r2(nets.reduce((a, b) => a + b, 0));
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="UMakan net per day: ${fmt(total)} over ${n} day${n === 1 ? '' : 's'}">
+    <line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>
+    ${hi > 0 ? `<text x="${L - 6}" y="${y(hi) + 4}" text-anchor="end">${fmt(hi)}</text>` : ''}
+    ${lo < 0 ? `<text x="${L - 6}" y="${y(lo) + 4}" text-anchor="end">−${fmt(-lo)}</text>` : ''}
+    <text x="${L - 6}" y="${y(0) + 4}" text-anchor="end">RM0</text>
+    ${days.map((x, i) => { const v = nets[i], x0 = L + i * step + (step - bw) / 2, top = Math.min(y(v), y(0)), h = Math.max(Math.abs(y(v) - y(0)), v ? 1 : 0);
+      return `<rect x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${v < 0 ? 'var(--bad)' : 'var(--navy)'}"><title>${dayLabel(x.day)}: ${fmt(v)} net, ${x.delivered} order${x.delivered === 1 ? '' : 's'}</title></rect>
+        ${n <= 31 && x.delivered ? `<text x="${(x0 + bw / 2).toFixed(1)}" y="${(top - 4).toFixed(1)}" text-anchor="middle">${x.delivered}</text>` : ''}`; }).join('')}
+    ${ticks.map(i => `<text x="${(L + i * step + step / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${dayLabel(days[i].day)}</text>`).join('')}
+  </svg>`;
+}
+
+function dashView() {
+  const D = S.dash, d = D.data;
+  const top = (rows, name, val) => rows.length ? `<ol class="toplist">${rows.slice(0, 5).map(r => `<li><span>${esc(name(r))}</span><span class="num small muted">${val(r)}</span></li>`).join('')}</ol>` : '<p class="empty" style="padding:8px 0">Nobody in this period.</p>';
+  const waiting = S.waiting.length, open = S.reports.length;
+  return `${periodBar('dash')}
+  ${d ? `${periodKpis(d.totals)}
+  <section class="panel" style="padding:16px;margin-top:12px"><h2 style="margin-bottom:6px">UMakan net per day</h2>
+    <p class="small muted" style="margin:0 0 8px">Numbers above the bars are orders delivered that day.</p>
+    ${netChart(d.days)}</section>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px">
+    <section class="panel" style="padding:16px"><h2 style="margin-bottom:8px">Top shops</h2>${top(d.by_shop, r => r.name, r => `${r.orders} order${r.orders === 1 ? '' : 's'} · ${fmt(r.shop)}`)}</section>
+    <section class="panel" style="padding:16px"><h2 style="margin-bottom:8px">Top riders</h2>${top(d.by_rider.filter(r => r.orders), r => r.name || 'A rider', r => `${r.orders} deliver${r.orders === 1 ? 'y' : 'ies'} · ${fmt(r.earned)}`)}</section>
+    <section class="panel" style="padding:16px"><h2 style="margin-bottom:8px">Buyers and help</h2>
+      <ol class="toplist">
+        <li><span>New buyers (first delivered order)</span><span class="num">${d.totals.new_buyers}</span></li>
+        <li><span>Buyers who ordered</span><span class="num">${d.by_buyer.filter(b => b.orders).length}</span></li>
+        <li><button class="linkbtn" data-act="tab" data-v="help">Open problem reports</button><span class="num">${open}</span></li>
+        <li><button class="linkbtn" data-act="tab" data-v="help">Refunds waiting for your approval</button><span class="num">${waiting}</span></li>
+      </ol></section>
+  </div>` : `<p class="empty">${D.busy ? 'Loading…' : 'Choose a period.'}</p>`}`;
+}
+
+/* ---------- Fees ---------- */
+// Form fields: [key in platform_settings, label, help, kind]. 'pct' is typed as a percentage, 'count' as a whole number.
+const FEE_FIELDS = [
+  ['vendor_rate', 'UMakan charge on shops', 'Taken from the shop’s own price', 'pct'],
+  ['rider_rate', 'UMakan share of delivery', 'Taken from each delivery fee; the rider keeps the rest', 'pct'],
+  ['fee_up_to_1km', 'Delivery up to 1 km', '', 'rm'],
+  ['fee_up_to_2km', 'Delivery up to 2 km', '', 'rm'],
+  ['fee_over_2km', 'Delivery over 2 km', '', 'rm'],
+  ['surcharge', 'Peak / rain surcharge', 'Added at peak hours or in weather mode', 'rm'],
+  ['fee_cap', 'Delivery fee cap', 'The most a delivery can cost, surcharge included', 'rm'],
+];
+// The buyer's service fee, charged on the food total in bands.
+const SVC_FIELDS = [
+  ['min_order', 'Minimum order', 'Food total a buyer must reach to order', 'rm'],
+  ['svc_flat', 'Band 1: fixed fee', 'Charged on small orders', 'rm'],
+  ['svc_flat_upto', 'Band 1 ends at', 'Food total up to and including this', 'rm'],
+  ['svc_rate_1', 'Band 2: rate', 'Of the food total', 'pct'],
+  ['svc_upto_1', 'Band 2 ends at', '', 'rm'],
+  ['svc_rate_2', 'Band 3: rate', '', 'pct'],
+  ['svc_upto_2', 'Band 3 ends at', '', 'rm'],
+  ['svc_rate_3', 'Band 4: rate', 'For any food total above band 3', 'pct'],
+];
+const BONUS_FIELDS = [
+  ['bonus_every', 'Deliveries per bonus', 'Counted per rider each calendar month', 'count'],
+  ['bonus_amount', 'Bonus', 'Set RM0.00 to turn bonuses off', 'rm'],
+];
+// UMakan's share of delivery can be a fixed amount instead of rider_rate; the type is S.feeForm.delivery_share_mode.
+const SHARE_FIELDS = [['delivery_share_fixed', 'UMakan share (fixed)', 'Taken from each delivery fee; the rider keeps the rest', 'rm']];
+const ALL_FEE_FIELDS = [...FEE_FIELDS, ...SVC_FIELDS, ...BONUS_FIELDS, ...SHARE_FIELDS];
+const FEE_LABEL = Object.fromEntries([...ALL_FEE_FIELDS.map(([k, l]) => [k, l]), ['weather_mode', 'Weather mode'], ['buyer_rate', 'Buyer fee (old % on items)'], ['delivery_share_mode', 'UMakan share of delivery: type'], ['support_refund_cap', 'Customer service refund limit']]);
+const isPct = k => k.endsWith('_rate') || k.startsWith('svc_rate');
+const feeFormFrom = s => ({ delivery_share_mode: s.delivery_share_mode, ...Object.fromEntries(ALL_FEE_FIELDS.map(([k, , , kind]) =>
+  [k, kind === 'pct' ? String(r2(Number(s[k]) * 100)) : kind === 'count' ? String(s[k]) : Number(s[k]).toFixed(2)])) });
+// The form as numbers in the database's units (rates as fractions), or null where a box isn't a number.
+// The share type comes back separately as .mode so it doesn't count as a box.
+const feeValues = f => Object.fromEntries(ALL_FEE_FIELDS.map(([k, , , kind]) => {
+  const n = parseFloat(f[k]);
+  return [k, Number.isFinite(n) ? (kind === 'pct' ? Math.round(n * 10) / 1000 : kind === 'count' ? Math.round(n) : r2(n)) : null];
+}));
+const shareMode = f => f.delivery_share_mode === 'fixed' ? 'fixed' : 'percent';
+// What the rider gets from a delivery fee: same as public.rider_cut() in the database.
+const riderCut = (fee, v, mode) => mode === 'fixed' ? Math.max(r2(fee - v.delivery_share_fixed), 0) : r2(fee * (1 - v.rider_rate));
+// "10%" or "RM0.50 per delivery", for labels.
+const shareTxt = s => s.delivery_share_mode === 'fixed' ? `${fmt(s.delivery_share_fixed)} per delivery` : Math.round(Number(s.rider_rate) * 100) + '%';
+// Same bands as public.service_fee() in the database.
+const svcFee = (food, v) => food <= v.svc_flat_upto ? v.svc_flat
+  : r2(food * (food <= v.svc_upto_1 ? v.svc_rate_1 : food <= v.svc_upto_2 ? v.svc_rate_2 : v.svc_rate_3));
+const pctTxt = x => r2(x * 100) + '%';
+function svcBands(v) {
+  return `${fmt(v.min_order)} – ${fmt(v.svc_flat_upto)}: <b>${fmt(v.svc_flat)}</b> · ${fmt(v.svc_flat_upto + 0.01)} – ${fmt(v.svc_upto_1)}: <b>${pctTxt(v.svc_rate_1)}</b>
+    · ${fmt(v.svc_upto_1 + 0.01)} – ${fmt(v.svc_upto_2)}: <b>${pctTxt(v.svc_rate_2)}</b> · above ${fmt(v.svc_upto_2)}: <b>${pctTxt(v.svc_rate_3)}</b>`;
+}
+function feeExample(f) {
+  const v = feeValues(f);
+  if (Object.values(v).some(x => x === null)) return '<p class="small muted">Fill in every box to see an example.</p>';
+  const price = 10, fee = Math.min(v.fee_cap, v.fee_up_to_1km), feePeak = Math.min(v.fee_cap, v.fee_up_to_1km + v.surcharge);
+  const mode = shareMode(f);
+  const food = r2(price * (1 + Number(S.settings.buyer_rate))), svc = svcFee(food, v), charge = r2(price * v.vendor_rate), rider = riderCut(fee, v, mode);
+  const row = (k, x, cls = '') => `<div class="trow ${cls}"><span>${k}</span><span class="num">${x}</span></div>`;
+  return `<div class="split">
+    ${row('Buyer pays (food + service fee + delivery)', fmt(r2(food + svc + fee)))}
+    ${row('Shop receives', fmt(price - charge))}
+    ${row('Rider receives', fmt(rider))}
+    ${row('UMakan keeps', fmt(r2(food - price + svc + charge + fee - rider)), 'tot')}
+  </div><p class="small faint" style="margin-top:8px">At peak hours or in weather mode the delivery fee is ${fmt(feePeak)} and the rider receives ${fmt(riderCut(feePeak, v, mode))}.
+    ${mode === 'fixed' ? `Over 2 km (${fmt(Math.min(v.fee_cap, v.fee_over_2km))}) the rider receives ${fmt(riderCut(Math.min(v.fee_cap, v.fee_over_2km), v, mode))}.` : ''}</p>
+  <h3 style="margin:14px 0 6px">Service fee on other food totals</h3>
+  <div class="split">${[20, 40, 80, 150].map(x => row(`Food ${fmt(x)}`, fmt(svcFee(x, v)))).join('')}</div>
+  <p class="small muted" style="margin-top:8px">${svcBands(v)}</p>
+  ${v.bonus_amount > 0 ? `<p class="small muted" style="margin-top:6px">Riders earn ${fmt(v.bonus_amount)} extra at every ${v.bonus_every}th delivery in a month (${v.bonus_every}, ${v.bonus_every * 2}, …).</p>` : '<p class="small muted" style="margin-top:6px">Rider bonuses are off.</p>'}`;
+}
+function feeLogValue(k, x) {
+  if (x == null) return '–';
+  if (k === 'weather_mode') return Number(x) ? 'on' : 'off';
+  if (k === 'bonus_every') return String(Math.round(Number(x)));
+  if (k === 'delivery_share_mode') return Number(x) ? 'fixed amount' : 'percentage';
+  return isPct(k) ? r2(Number(x) * 100) + '%' : fmt(x);
+}
+function feesView() {
+  const f = S.feeForm || (S.feeForm = feeFormFrom(S.settings));
+  const field = ([k, label, help, kind]) => `
+    <div class="field"><label for="f-fee-${k}">${label}</label>
+      <label class="input">${kind === 'rm' ? '<span class="small muted">RM</span>' : ''}<input id="f-fee-${k}" data-fee="${k}" class="num" type="number" inputmode="${kind === 'count' ? 'numeric' : 'decimal'}"
+        min="0" step="${kind === 'pct' ? '0.5' : kind === 'count' ? '1' : '0.10'}" value="${esc(f[k])}">${kind === 'pct' ? '<span class="small muted">%</span>' : ''}</label>
+      ${help ? `<span class="small faint">${help}</span>` : ''}</div>`;
+  // UMakan's share of delivery: choose percentage or fixed amount, then the one box that applies.
+  const mode = shareMode(f);
+  const shareField = () => {
+    const [k, kind] = mode === 'fixed' ? ['delivery_share_fixed', 'rm'] : ['rider_rate', 'pct'];
+    return `
+    <div class="field"><label for="f-fee-${k}">UMakan share of delivery</label>
+      <div role="group" aria-label="Share type" style="display:flex;gap:6px;margin-bottom:6px">
+        <button type="button" class="chip" data-act="shareMode" data-v="percent" aria-pressed="${mode === 'percent'}">Percentage</button>
+        <button type="button" class="chip" data-act="shareMode" data-v="fixed" aria-pressed="${mode === 'fixed'}">Fixed amount</button></div>
+      <label class="input">${kind === 'rm' ? '<span class="small muted">RM</span>' : ''}<input id="f-fee-${k}" data-fee="${k}" class="num" type="number" inputmode="decimal"
+        min="0" step="${kind === 'pct' ? '0.5' : '0.10'}" value="${esc(f[k])}">${kind === 'pct' ? '<span class="small muted">%</span>' : ''}</label>
+      <span class="small faint">${mode === 'fixed' ? 'UMakan keeps this from each delivery fee; the rider keeps the rest' : 'Of each delivery fee; the rider keeps the rest'}</span></div>`;
+  };
+  const sub = (title, note) => `<div style="padding:4px 16px 10px"><h3>${title}</h3>${note ? `<span class="small muted">${note}</span>` : ''}</div>`;
+  return `
+  <form class="panel" data-form="fees" novalidate>
+    <div class="panel-h"><h2>Commission and fees</h2><span class="small muted">New orders use these straight away. Orders already placed keep their prices.</span></div>
+    <div class="feegrid">${FEE_FIELDS.map(x => x[0] === 'rider_rate' ? shareField() : field(x)).join('')}</div>
+    ${sub('Buyer service fee', 'Added to each order’s total, based on the food total. Buyers see shops’ own prices on the menu.')}
+    <div class="feegrid">${SVC_FIELDS.map(field).join('')}</div>
+    ${sub('Rider bonus', 'Paid by UMakan on top of delivery earnings.')}
+    <div class="feegrid">${BONUS_FIELDS.map(field).join('')}</div>
+    <div style="padding:0 16px 16px">
+      <h3 style="margin:4px 0 8px">Example: a RM10.00 item delivered under 1 km</h3>
+      <div id="fee-example" style="max-width:520px">${feeExample(f)}</div>
+      ${f.err ? `<p class="err" role="alert" style="margin-top:10px">${esc(f.err)}</p>` : ''}
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+        <button class="btn" type="submit">Save fees</button>
+        <button class="btn ghost" type="button" data-act="feeReset">Undo my edits</button>
+      </div>
+    </div>
+  </form>
+  <form class="panel" data-form="cap" style="padding:16px" novalidate>
+    <h2>Customer service refund limit</h2>
+    <p class="small muted" style="margin:4px 0 10px">Customer service refunds up to this amount on their own. Anything larger waits for a partner to approve it in the Help tab.</p>
+    <div class="row" style="flex-wrap:wrap"><label class="input" style="max-width:200px"><span class="small muted">RM</span><input id="f-cap" class="num" type="number" inputmode="decimal" min="0" max="1000" step="1" value="${Number(S.settings.support_refund_cap).toFixed(2)}" aria-label="Refund limit in ringgit"></label>
+      <button class="btn" type="submit">Save limit</button></div>
+  </form>
+  <section class="panel"><div class="panel-h"><h2>Recent changes</h2><span class="small muted">Fee and weather mode changes, newest first</span></div>
+    ${S.feeLog.length ? `<div class="tablewrap"><table>
+      <tr><th>When</th><th>Who</th><th>Setting</th><th class="r">From</th><th class="r">To</th></tr>
+      ${S.feeLog.map(r => `<tr><td class="num">${new Date(r.changed_at).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
+        <td>${esc(r.who)}</td><td>${esc(FEE_LABEL[r.setting] || r.setting)}</td>
+        <td class="r num">${feeLogValue(r.setting, r.old_value)}</td><td class="r num"><b>${feeLogValue(r.setting, r.new_value)}</b></td></tr>`).join('')}
+    </table></div>` : '<p class="empty">No changes yet.</p>'}
+  </section>`;
+}
+
+/* ---------- Locations tab: where buyers can get food delivered, and how far each is from each shop ---------- */
+const DROP_TYPES = [['hostel', 'Hostel'], ['faculty', 'Faculty'], ['ppum', 'PPUM'], ['rumah_universiti', 'Rumah Universiti'],
+  ['rumah_kediaman_universiti', 'Rumah Kediaman Universiti'], ['rumah_kediaman_siswa', 'Rumah Kediaman Siswa'], ['canseleri', 'Canseleri'], ['other', 'Others']];
+const dropType = t => (DROP_TYPES.find(([k]) => k === t) || [t, t])[1];
+const km = n => n == null ? '–' : Number(n).toFixed(1) + ' km';
+const blankDrop = () => ({ id: null, name: '', type: 'hostel', lat: '', lng: '', active: true, err: '' });
+
+function locationsView() {
+  const f = S.dropForm || (S.dropForm = blankDrop());
+  const editing = f.id ? S.drops.find(d => d.id === f.id) : null;
+  const shown = S.drops.filter(d => d.is_active).length;
+  const list = S.drops.length ? `<div class="tablewrap"><table>
+      <tr><th>Location</th><th>Type</th><th>Map pin</th><th>Buyers</th><th></th></tr>
+      ${S.drops.map(d => `<tr${f.id === d.id ? ' class="editing"' : ''}>
+        <td class="wrap-cell"><b>${esc(d.name)}</b></td><td>${esc(dropType(d.type))}</td>
+        <td>${d.lat == null ? '<b style="color:var(--warn)">Not set</b>' : `<a class="link num" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}">${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)} ↗</a>`}</td>
+        <td>${pill(d.is_active ? 'on' : 'off').replace(STATUS.on, 'Shown').replace(STATUS.off, 'Hidden')}</td>
+        <td class="r"><button class="btn ghost" data-act="editDrop" data-v="${d.id}">Edit</button>
+          <button class="btn ${d.is_active ? 'danger' : 'ok'}" data-act="dropActive" data-v="${d.id}">${d.is_active ? 'Hide' : 'Show'}</button></td></tr>`).join('')}
+    </table></div>` : '<p class="empty">No locations yet. Add the first one below.</p>';
+
+  const shop = S.vendors.find(v => v.id === S.distShop);
+  const rows = S.dists.filter(r => r.vendor_id === S.distShop)
+    .map(r => ({ ...r, drop: S.drops.find(d => d.id === r.drop_point_id) })).filter(r => r.drop)
+    .sort((a, b) => (b.drop.is_active - a.drop.is_active) || (a.drop.sort_order - b.drop.sort_order));
+  const dist = !S.vendors.length ? '' : `
+    <div class="distpick field"><label for="f-dist-shop">Shop</label>
+      <div class="input"><select id="f-dist-shop">${S.vendors.map(v => `<option value="${v.id}"${v.id === S.distShop ? ' selected' : ''}>${esc(v.name)}${v.is_active ? '' : ' (not on the app)'}</option>`).join('')}</select></div></div>
+    ${shop && shop.lat == null ? `<p class="banner bad" style="margin:0 16px 12px">${esc(shop.name)} has no map pin yet, so only distances you type below can be used. Set its pin under Shops.</p>` : ''}
+    ${rows.length ? `<div class="tablewrap"><table>
+      <tr><th>To location</th><th class="r">Straight line</th><th class="r">Distance used</th><th class="r">Delivery fee</th><th></th></tr>
+      ${rows.map(r => `<tr${r.drop.is_active ? '' : ' class="faded"'}>
+        <td class="wrap-cell">${esc(r.drop.name)}${r.drop.is_active ? '' : ' <span class="small faint">(hidden)</span>'}</td>
+        <td class="r num muted">${km(r.straight_km)}</td>
+        <td class="r"><label class="input distin${r.set_km != null ? ' set' : ''}"><input class="num" type="number" inputmode="decimal" min="0.1" max="30" step="0.1"
+            data-dist="${r.drop_point_id}" aria-label="Distance from ${esc(shop.name)} to ${esc(r.drop.name)} in km"
+            placeholder="${r.straight_km == null ? 'km' : Number(r.straight_km).toFixed(1)}" value="${r.set_km == null ? '' : Number(r.set_km).toFixed(1)}"><span class="small muted">km</span></label></td>
+        <td class="r num"><b>${r.base_fee == null ? '<span class="faint">Can’t deliver</span>' : fmt(r.base_fee)}</b></td>
+        <td>${r.set_km != null ? `<button class="link" data-act="distReset" data-v="${r.drop_point_id}">Use straight line</button>` : '<span class="small faint">Straight line</span>'}</td></tr>`).join('')}
+    </table></div>` : '<p class="empty">Loading distances…</p>'}`;
+
+  return `
+  <section class="panel">
+    <div class="panel-h"><h2>Delivery locations</h2><span class="small muted">${shown} shown to buyers. Buyers pick one of these when they order.</span></div>
+    ${list}
+  </section>
+  <form class="panel" data-form="drop" novalidate id="drop-form">
+    <div class="panel-h"><h2>${editing ? `Edit ${esc(editing.name)}` : 'Add a location'}</h2>
+      <span class="small muted">${editing ? 'Changes show to buyers straight away. Orders already placed keep their fee.' : 'Buyers can choose it as soon as you save.'}</span></div>
+    <div class="dropform">
+      <div class="field"><label for="f-drop-name">Name buyers see</label><div class="input"><input id="f-drop-name" maxlength="100" placeholder="e.g. KK10 – Kolej Kediaman Kesepuluh (Tun Ahmad Zaidi)" value="${esc(f.name)}"></div></div>
+      <div class="field"><label for="f-drop-type">Type</label><div class="input"><select id="f-drop-type">${DROP_TYPES.map(([k, l]) => `<option value="${k}"${f.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div class="field"><label for="f-drop-lat">Latitude</label><div class="input"><input id="f-drop-lat" class="num" inputmode="decimal" placeholder="3.1209" value="${esc(f.lat)}"></div></div>
+      <div class="field"><label for="f-drop-lng">Longitude</label><div class="input"><input id="f-drop-lng" class="num" inputmode="decimal" placeholder="101.6538" value="${esc(f.lng)}"></div></div>
+      <label class="check"><input id="f-drop-active" type="checkbox"${f.active ? ' checked' : ''}> Show to buyers</label>
+      <div class="btnrow"><button class="btn" type="submit">${editing ? 'Save changes' : 'Add location'}</button>
+        ${editing ? '<button class="btn ghost" type="button" data-act="dropCancel">Cancel</button>' : ''}</div>
+    </div>
+    <p class="small faint" style="padding:0 16px 14px">In Google Maps, right-click the exact handover spot and click the numbers at the top of the menu to copy them, then paste here. You can paste both at once into Latitude.
+      <a class="link" target="_blank" rel="noopener" href="https://www.google.com/maps/@3.1209,101.6538,16z">Open Universiti Malaya in Google Maps ↗</a></p>
+    ${f.err ? `<p class="err" role="alert" style="padding:0 16px 14px">${esc(f.err)}</p>` : ''}
+  </form>
+  <section class="panel">
+    <div class="panel-h stack"><h2>Distances and delivery fees</h2>
+      <span class="small muted">Worked out in a straight line between the map pins. Where the way there is longer, type the real distance. Fees use the bands in the Fees tab: ${S.settings ? `${fmt(S.settings.fee_up_to_1km)} up to 1 km, ${fmt(S.settings.fee_up_to_2km)} up to 2 km, ${fmt(S.settings.fee_over_2km)} over 2 km` : ''}, before any peak or weather surcharge.</span></div>
+    ${dist}
+  </section>`;
+}
+
+function runnersView() {
+  const order = { pending: 0, active: 1, suspended: 2, rejected: 3 };
+  const list = [...S.runners].sort((a, b) => order[a.status] - order[b.status]);
+  const pending = list.filter(r => r.status === 'pending').length;
+  const actions = r => ({
+    pending: `<button class="btn ok" data-act="runnerStatus" data-v="${r.user_id}" data-s="active">Approve</button> <button class="btn danger" data-act="runnerStatus" data-v="${r.user_id}" data-s="rejected">Reject</button>`,
+    active: `<button class="btn danger" data-act="runnerStatus" data-v="${r.user_id}" data-s="suspended">Suspend</button>`,
+    suspended: `<button class="btn ok" data-act="runnerStatus" data-v="${r.user_id}" data-s="active">Reactivate</button>`,
+    rejected: `<button class="btn ghost" data-act="runnerStatus" data-v="${r.user_id}" data-s="active">Approve after all</button>`,
+  }[r.status]);
+  return `
+  ${pending ? `<p class="banner">${pending} runner application${pending === 1 ? ' is' : 's are'} waiting. Check the matric card before approving (photo upload comes in Phase 7).</p>` : ''}
+  <section class="panel"><div class="panel-h"><h2>Runners</h2><span class="small muted num">${S.runners.length}</span></div>
+    ${list.length ? `<div class="tablewrap"><table>
+      <tr><th>Name (locked)</th><th>Shown as</th><th>Matric no.</th><th>Status</th><th>Vehicle</th><th>Bank</th><th>Rating</th><th>Applied</th><th></th></tr>
+      ${list.map(r => `<tr>
+        <td class="wrap-cell"><b>${esc(r.full_name)}</b>${r.status === 'active' ? `<br><span class="small ${r.is_online ? '' : 'faint'}">${r.is_online ? '● Online' : 'Offline'}</span>` : ''}</td>
+        <td>${esc(r.short_name)}</td><td class="num">${esc(r.matric_no)}</td><td>${pill(r.status)}</td>
+        <td>${esc({ motorcycle: 'Motorcycle', bicycle: 'Bicycle', on_foot: 'On foot' }[r.vehicle])}${r.plate_no ? ` <span class="small muted">${esc(r.plate_no)}</span>` : ''}</td>
+        <td>${r.bank_name ? `${esc(r.bank_name)} <span class="small muted num">•••• ${esc((r.bank_account || '').slice(-4))}</span>` : '<span class="faint">–</span>'}</td>
+        <td>${stars(r.rating_sum, r.rating_count)}</td><td class="small muted">${day(r.created_at)}</td>
+        <td>${actions(r)}</td></tr>`).join('')}
+    </table></div>` : '<p class="empty">No runners have applied yet.</p>'}
+  </section>`;
+}
+
+function shopsView() {
+  const today = id => S.orders.filter(o => o.vendor_id === id && o.status === 'delivered' && isToday(o.delivered_at)).length;
+  return `
+  <section class="panel"><div class="panel-h"><h2>Shops</h2><span class="small muted num">${S.vendors.length}</span></div>
+    <div class="tablewrap"><table>
+      <tr><th>Shop</th><th>Category</th><th>Shop’s switch</th><th>On UMakan</th><th>Rating</th><th class="r">Delivered today</th><th></th></tr>
+      ${S.vendors.map(v => `<tr>
+        <td><b>${esc(v.name)}</b><br><span class="small muted">${esc(v.place)}</span></td><td>${esc(v.category)}</td>
+        <td>${v.is_open ? '<span class="small">Open</span>' : '<span class="small" style="color:var(--warn);font-weight:700">Paused</span>'}</td>
+        <td>${pill(v.is_active ? 'on' : 'off')}</td><td>${stars(v.rating_sum, v.rating_count)}</td><td class="r num">${today(v.id)}</td>
+        <td><button class="btn navy" data-act="openShop" data-v="${v.id}">Edit shop &amp; menu</button>
+          ${v.is_active ? `<button class="btn danger" data-act="vendorActive" data-v="${v.id}" data-s="off">Take off app</button>`
+                        : `<button class="btn ok" data-act="vendorActive" data-v="${v.id}" data-s="on">Put back on app</button>`}</td></tr>`).join('')}
+    </table></div>
+  </section>
+  <p class="small faint">“Shop’s switch” is the shop’s own Open/Paused button. Taking a shop off the app hides it and its menu from buyers until an admin puts it back. Orders already placed carry on.</p>`;
+}
+
+const fmtMyPhone = p => p ? fmtPhone(String(p).replace(/^60/, '')) : '';
+
+function appsView() {
+  const pending = S.applications.filter(a => a.status === 'pending');
+  const done = S.applications.filter(a => a.status !== 'pending');
+  const vendorName = id => S.vendors.find(v => v.id === id)?.name;
+  return `
+  <section class="panel"><div class="panel-h"><h2>Waiting for review</h2><span class="small muted num">${pending.length}</span></div>
+    ${pending.length ? `<div class="tablewrap"><table>
+      <tr><th>Name on UMakan</th><th>Registered business</th><th>SSM no.</th><th>Owner</th><th>Login phone</th><th>Location</th><th>Food</th><th>Applied</th><th></th></tr>
+      ${pending.map(a => `<tr>
+        <td class="wrap-cell"><b>${esc(a.display_name)}</b></td><td class="wrap-cell">${esc(a.business_name)}</td><td class="num">${esc(a.ssm_number)}</td><td class="wrap-cell">${esc(a.owner_name)}</td>
+        <td class="num">${esc(fmtMyPhone(a.phone))}</td><td class="wrap-cell">${esc(a.location)}</td><td>${esc(a.category)}</td>
+        <td class="small muted">${day(a.created_at)} ${hhmm(a.created_at)}</td>
+        <td><button class="btn ok" data-act="approveApp" data-v="${a.id}">Approve</button>
+            <button class="btn danger" data-act="rejectApp" data-v="${a.id}">Reject</button></td></tr>`).join('')}
+    </table></div>` : '<p class="empty">No applications waiting.</p>'}
+  </section>
+  <p class="small faint">Before approving, check the SSM number on the SSM e-Search (or the owner’s certificate) matches the registered business and owner name, and that the name on UMakan is suitable for buyers. Approving creates the shop, not live yet; the owner can then add their menu.</p>
+  <section class="panel"><div class="panel-h"><h2>Reviewed</h2><span class="small muted num">${done.length}</span></div>
+    ${done.length ? `<div class="tablewrap"><table>
+      <tr><th>Name on UMakan</th><th>Registered business</th><th>SSM no.</th><th>Owner</th><th>Result</th><th>Reviewed</th><th></th></tr>
+      ${done.map(a => {
+        // Approved: show the shop's name as it is now; the application keeps the name it was sent with.
+        const now = a.vendor_id && vendorName(a.vendor_id);
+        const name = now && now !== a.display_name
+          ? `<b>${esc(now)}</b><br><span class="small muted">Applied as ${esc(a.display_name)}</span>`
+          : `<b>${esc(now || a.display_name)}</b>`;
+        return `<tr>
+        <td class="wrap-cell">${name}</td><td class="wrap-cell">${esc(a.business_name)}</td><td class="num">${esc(a.ssm_number)}</td><td class="wrap-cell">${esc(a.owner_name)}</td>
+        <td class="wrap-cell">${a.status === 'approved' ? pill('on').replace('On the app', 'Approved') : `${pill('rejected')} <span class="small muted">${esc(a.reject_reason)}</span>`}</td>
+        <td class="small muted">${day(a.reviewed_at)}</td>
+        <td>${now ? `<button class="btn ghost" data-act="openShop" data-v="${a.vendor_id}">Open shop</button>` : ''}</td></tr>`; }).join('')}
+    </table></div>` : '<p class="empty">Nothing reviewed yet.</p>'}
+  </section>`;
+}
+
+function rejectAppSheet() {
+  const a = S.applications.find(x => x.id === S.sheet.id);
+  return `<div class="sheet-bg" data-act="closeSheet"><form class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-form="rejectApp" data-stop="1">
+    <h2 id="sh-t">Reject ${esc(a?.display_name)}?</h2>
+    <p class="muted small">The applicant sees your reason when they sign in, and can fix their details and apply again.</p>
+    <div class="input"><input id="f-app-reason" maxlength="200" placeholder="e.g. SSM number doesn’t match the business name" aria-label="Reason"></div>
+    <button class="btn danger block" type="submit">Reject application</button>
+    <button class="btn ghost block" type="button" data-act="closeSheet">Cancel</button></form></div>`;
+}
+
+// Shop editor: the shop's details plus its whole menu. Menu changes save as soon as a box loses focus.
+function shopView() {
+  const v = S.vendors.find(x => x.id === S.shopId), f = S.shopForm, n = S.newItem, st = S.settings;
+  if (!v) return '<p class="empty">Shop not found.</p>';
+  const receives = p => r2(p * (1 - Number(st.vendor_rate))), buyer = p => r2(p * (1 + Number(st.buyer_rate)));
+  const cats = [...new Set(S.vendors.map(x => x.category))].sort();
+  const row = it => `
+  <div class="item">
+    <div class="input"><input id="f-name-${it.id}" data-field="name" data-id="${it.id}" maxlength="40" value="${esc(it.name)}" aria-label="Name of ${esc(it.name)}" style="font-weight:700"></div>
+    <label class="input"><span class="small muted">RM</span><input id="f-price-${it.id}" data-field="price" data-id="${it.id}" class="num" type="number" inputmode="decimal" min="0.50" max="200" step="0.10" value="${Number(it.price).toFixed(2)}" aria-label="Shop price of ${esc(it.name)}"></label>
+    <span class="small muted num prices">Shop receives ${fmt(receives(it.price))} · buyer pays ${fmt(buyer(it.price))}${it.is_available ? '' : ' · <b style="color:var(--warn)">sold out</b>'}</span>
+    <button class="switch green" role="switch" aria-checked="${it.is_available}" aria-label="${esc(it.name)} available" data-act="toggleItem" data-v="${it.id}"></button>
+    <button class="iconbtn del" data-act="removeItem" data-v="${it.id}" aria-label="Remove ${esc(it.name)}">×</button>
+  </div>`;
+  const sec = (t, arr) => `<div class="panel-h" style="border-top:1px solid var(--line)"><h2>${t}</h2><span class="small muted">${arr.length} item${arr.length === 1 ? '' : 's'}</span></div>
+    ${arr.map(row).join('') || '<p class="empty">No items yet.</p>'}`;
+  return `
+  <div><button class="link back" data-act="tab" data-v="shops">← All shops</button></div>
+  <div class="row" style="flex-wrap:wrap"><h1 style="flex:1">${esc(v.name)}</h1>${pill(v.is_active ? 'on' : 'off')}
+    <span class="small muted">${v.is_open ? 'Shop is open' : 'Shop has paused itself'}</span>
+    ${v.is_active ? '' : `<button class="btn ok" data-act="vendorActive" data-v="${v.id}" data-s="on">Put on app</button>`}</div>
+  ${v.ssm_number || v.owner_name ? `<p class="small muted">Registered as ${esc(v.business_name || '–')} · SSM ${esc(v.ssm_number || '–')} · owner ${esc(v.owner_name || '–')}</p>` : ''}
+  ${v.is_active ? '' : `<p class="banner">Not on the app yet. To go live the shop needs a map location (below) and at least one menu item.</p>`}
+  <form class="panel" data-form="shopDetails" novalidate>
+    <div class="panel-h"><h2>Shop details</h2><span class="small muted">Buyers see these on the shop list and shop page</span></div>
+    <div class="shopform">
+      <div class="field"><label for="f-shop-name">Name displayed on UMakan</label><div class="input"><input id="f-shop-name" maxlength="60" value="${esc(f.name)}"></div></div>
+      <div class="field"><label for="f-shop-place">Where it is</label><div class="input"><input id="f-shop-place" maxlength="80" value="${esc(f.place)}"></div></div>
+      <div class="field"><label for="f-shop-category">Category</label><div class="input"><input id="f-shop-category" maxlength="30" list="cats" value="${esc(f.category)}"></div>
+        <datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+      <div class="field"><label for="f-shop-prepmin">Prep from (min)</label><div class="input"><input id="f-shop-prepmin" class="num" type="number" min="1" max="120" value="${esc(f.prep_min)}"></div></div>
+      <div class="field"><label for="f-shop-prepmax">Prep to (min)</label><div class="input"><input id="f-shop-prepmax" class="num" type="number" min="1" max="120" value="${esc(f.prep_max)}"></div></div>
+      <button class="btn" type="submit">Save details</button>
+    </div>
+    ${f.err ? `<p class="err" role="alert" style="padding:0 16px 14px">${esc(f.err)}</p>` : ''}
+  </form>
+  <form class="panel" data-form="shopLocation" novalidate>
+    <div class="panel-h"><h2>Map location</h2>
+      <span class="small muted">${v.lat == null ? '<b style="color:var(--warn)">Not set.</b> ' : ''}Delivery fees use the distance from here to the drop point.</span></div>
+    <div class="shopform" style="grid-template-columns:160px 160px auto auto">
+      <div class="field"><label for="f-loc-lat">Latitude</label><div class="input"><input id="f-loc-lat" class="num" inputmode="decimal" placeholder="3.1209" value="${esc(S.locForm.lat)}"></div></div>
+      <div class="field"><label for="f-loc-lng">Longitude</label><div class="input"><input id="f-loc-lng" class="num" inputmode="decimal" placeholder="101.6538" value="${esc(S.locForm.lng)}"></div></div>
+      <button class="btn" type="submit">Save location</button>
+      <a class="link" style="align-self:center" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.place + ', Universiti Malaya')}">Find on Google Maps ↗</a>
+    </div>
+    <p class="small faint" style="padding:0 16px 14px">In Google Maps, right-click the shop’s exact spot and click the numbers at the top of the menu to copy them, then paste here. You can paste both at once into Latitude.</p>
+    ${S.locForm.err ? `<p class="err" role="alert" style="padding:0 16px 14px">${esc(S.locForm.err)}</p>` : ''}
+  </form>
+  <section class="panel">
+    <div class="panel-h"><h2>Menu</h2><span class="small muted">Prices are the shop’s own price. Changes save when you leave a box and show to buyers straight away.</span></div>
+    ${sec('Food', S.shopMenu.filter(i => i.section === 'food'))}
+    ${sec('Drinks', S.shopMenu.filter(i => i.section === 'drink'))}
+    <form class="addform" data-form="add" novalidate>
+      <div class="field"><label for="f-new-name">Add an item</label><div class="input"><input id="f-new-name" maxlength="40" placeholder="e.g. Nasi Lemak Ayam" value="${esc(n.name)}"></div></div>
+      <div class="field"><label for="f-new-price">Shop price</label><div class="input"><span class="small muted">RM</span><input id="f-new-price" class="num" type="number" inputmode="decimal" min="0.50" max="200" step="0.10" placeholder="0.00" value="${esc(n.price)}"></div></div>
+      <div class="field"><label for="f-new-section">Section</label><div class="input"><select id="f-new-section">${[['food', 'Food'], ['drink', 'Drinks']].map(([k, l]) => `<option value="${k}" ${n.section === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <button class="btn" type="submit">Add to menu</button>
+      ${n.err ? `<p class="err" role="alert" style="grid-column:1/-1">${esc(n.err)}</p>` : ''}
+    </form>
+  </section>
+  <p class="small faint">The shop’s staff see the same menu in their vendor console. Removing an item keeps past orders intact.</p>`;
+}
+
+function orderSheet() {
+  const s = S.sheet, o = S.orders.find(x => x.id === s.id) || S.extra[s.id];
+  if (!o) return '';
+  const d = s.detail, p = split(o);
+  const line = (k, v, cls = '') => `<div class="trow ${cls}"><span>${k}</span><span class="num">${v}</span></div>`;
+  const canRefund = ['paid', 'preparing', 'ready', 'picked_up', 'delivered'].includes(o.status);
+  return `<div class="sheet-bg" data-act="closeSheet"><div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-stop="1">
+    <div class="row" style="justify-content:space-between"><h2 id="sh-t">Order #${orderNo(o)}</h2>${pill(o.status)}</div>
+    <p class="small muted">${esc(o.vendor_name)} → ${esc(o.drop_point_name)} · buyer ${esc(o.buyer_name)} · runner ${o.runner_name ? esc(o.runner_name) : 'none yet'} · ${esc(o.payment_method)}</p>
+    ${o.note ? `<p class="small" style="background:var(--chip);border-radius:8px;padding:6px 10px">“${esc(o.note)}”</p>` : ''}
+    ${o.cancel_reason ? `<p class="small" style="color:var(--bad)">Reason: ${esc(REASON[o.cancel_reason] || o.cancel_reason)}</p>` : ''}
+    ${!d ? '<div class="center" style="padding:20px"><div class="spinner" role="status" aria-label="Loading"></div></div>' : `
+    <div class="cols2">
+      <div><h3>Items</h3><div class="split">${d.lines.map(l => line(`${l.qty} × ${esc(l.name)} <span class="small faint">(shop ${fmt(l.unit_vendor_price)})</span>`, fmt(l.unit_buyer_price * l.qty))).join('')}
+        ${Number(o.service_fee) > 0 ? line('Service fee', fmt(o.service_fee)) : ''}
+        ${line('Delivery · ' + Number(o.delivery_distance_km).toFixed(1) + ' km' + (o.surcharge_reason ? ` incl. ${o.surcharge_reason} surcharge` : ''), fmt(o.delivery_fee))}
+        ${line('Buyer paid', fmt(o.total), 'tot')}</div>
+        <h3 style="margin-top:16px">Timeline</h3>
+        <ul class="timeline">${d.events.map(e => `<li><span class="dot"></span><span class="num small" style="width:64px">${hhmm(e.created_at)}</span>${pill(e.to_status)}${e.note ? `<span class="small muted">${esc(e.note)}</span>` : ''}</li>`).join('')}</ul></div>
+      <div>${!isSuper() ? (o.status === 'refunded' ? `<h3>Refund</h3><p class="small">Refunded in full. <b>Send it back by ${refundDue(o.refunded_at)}</b>.</p>` : '') : `<h3>Money split</h3>${['refunded', 'cancelled'].includes(o.status)
+        ? `<p class="small">${o.status === 'refunded' ? `Refunded in full: the buyer gets ${fmt(o.total)} back and nobody is paid for this order. <b>Send it back by ${refundDue(o.refunded_at)}</b> (${REFUND_DAYS} working days, Mon–Fri; a public holiday in between moves this one day later). Sending the money back through the payment gateway comes with Phase 6.` : 'Never paid, so there is nothing to split.'}</p>`
+        : `<div class="split">
+        ${line('Shop receives', fmt(o.vendor_payout))}
+        ${line('Runner receives', fmt(o.runner_payout))}
+        ${line('UMakan vendor charge', fmt(p.vendorCharge))}
+        ${line('UMakan service fee', fmt(p.serviceFee))}
+        ${line('UMakan delivery share', fmt(p.deliveryShare))}
+        ${line('Payment gateway' + (o.gateway_fee == null ? ' (est.)' : ''), '−' + fmt(gateway(o)))}
+        ${line('UMakan net', fmt(o.platform_take - gateway(o)), 'tot')}</div>`}
+        <h3 style="margin-top:16px">Payments</h3>
+        ${d.payments.length ? d.payments.map(x => `<p class="small num">${esc(x.provider)} · ${esc(x.provider_ref || '')} · ${fmt(x.amount)} · <b>${esc(x.status)}</b> · ${hhmm(x.created_at)}</p>`).join('') : '<p class="small faint">No payment recorded.</p>'}`}
+      </div>
+    </div>`}
+    ${d?.chat ? chatBlock(d.chat) : ''}
+    ${d?.refunds?.length ? refundsBlock(d.refunds) : ''}
+    ${canRefund && !d?.refunds?.some(f => f.status === 'awaiting_approval') ? `<form class="row" data-form="refund" style="flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px">
+      <div class="input" style="flex:1;min-width:220px"><input id="f-reason" maxlength="200" placeholder="Reason for the refund (goes in the audit log)" aria-label="Refund reason"></div>
+      <button class="btn danger" type="submit">Refund in full</button></form>
+      ${role() === 'support' && Number(o.total) > capRm() ? `<p class="small muted">Over ${fmt(capRm())}: a partner approves it before the buyer is refunded.</p>` : ''}` : ''}
+    <button class="btn ghost block" data-act="closeSheet">Close</button>
+  </div></div>`;
+}
+
+/* ---------- Team (superadmins) ---------- */
+function teamView() {
+  const f = S.teamForm, opt = (sel, handOver) => Object.entries(ROLE_LABEL).filter(([k]) => k !== 'superadmin' || handOver)
+    .map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${k === 'superadmin' ? 'Superadmin (hand over to them)' : l}</option>`).join('');
+  const what = r => r.action === 'add' ? `added ${esc(r.targetName)} as ${ROLE_LABEL[r.new_role]}`
+                  : r.action === 'role' ? `changed ${esc(r.targetName)} from ${ROLE_LABEL[r.old_role]} to ${ROLE_LABEL[r.new_role]}`
+                  : `removed ${esc(r.targetName)} (${ROLE_LABEL[r.old_role]})`;
+  return `
+  <section class="panel"><div class="panel-h"><h2>Team</h2><span class="small muted">Who can use UMakan Ops, and what they can do</span></div>
+    <div class="tablewrap"><table><tr><th>Name</th><th>Phone or Google email</th><th>Role</th><th>Added by</th><th>Since</th><th></th></tr>
+    ${S.team.map(t => { const me = t.user_id === S.account.user_id; return `<tr>
+      <td><b>${esc(t.display_name || '–')}</b>${me ? ' <span class="small faint">(you)</span>' : ''}</td>
+      <td class="num">${t.phone ? fmtPhone(String(t.phone).replace(/^60/, '')) : esc(t.email || '')}</td>
+      <td>${me ? ROLE_LABEL[t.role] : `<select data-team-role="${t.user_id}" aria-label="Role for ${esc(t.display_name)}">${opt(t.role, t.role === 'admin')}</select>`}</td>
+      <td>${esc(t.added_by_name || '–')}</td><td class="num small muted">${new Date(t.created_at).toLocaleDateString('en-MY')}</td>
+      <td class="r">${me ? '' : `<button class="btn ghost" data-act="teamRemove" data-v="${t.user_id}">Remove</button>`}</td></tr>`; }).join('')}
+    </table></div>
+    <p class="small faint" style="padding:0 16px 14px"><b>Superadmin</b>: everything, and the only one who adds, changes or removes staff. <b>Admin</b>: everything except this Team tab.
+      <b>Customer service</b>: live orders, buyers and refunds; no money totals, fees, shops, riders or team.
+      <b>IT Developer</b>: the System tab and a bare order list; no buyers, money or chats. Code access is given on GitHub and Supabase, not here.
+      Nobody can change or remove their own access. There is one superadmin: to pass it on, make someone an Admin, then choose “Superadmin (hand over to them)”; you become an Admin.</p>
+  </section>
+  <section class="panel"><div class="panel-h"><h2>Add someone</h2><span class="small muted">They must sign in to UMakan Ops once first, with their number or Google</span></div>
+    <form data-form="teamAdd" class="row" style="flex-wrap:wrap;gap:10px;padding:0 16px 14px">
+      <div class="input" style="flex:1;min-width:160px"><input id="f-team-phone" value="${esc(f.phone)}" placeholder="Phone or Google email" aria-label="Phone number or Google email" autocapitalize="off" spellcheck="false"></div>
+      <div class="input" style="flex:1;min-width:160px"><input id="f-team-name" value="${esc(f.name)}" maxlength="60" placeholder="Name" aria-label="Name"></div>
+      <select id="f-team-role" aria-label="Role">${opt(f.role)}</select>
+      <button class="btn" type="submit">Add to team</button>
+    </form>
+    ${f.err ? `<p class="err" role="alert" style="padding:0 16px 14px">${esc(f.err)}</p>` : ''}
+  </section>
+  <section class="panel"><div class="panel-h"><h2>Recent changes</h2><span class="small muted">Newest first</span></div>
+    ${S.teamLog.length ? `<div class="tablewrap"><table>${S.teamLog.map(r => `<tr><td class="num small muted">${new Date(r.at).toLocaleString('en-MY')}</td>
+      <td>${esc(r.actorName)} ${what(r)}</td></tr>`).join('')}</table></div>` : '<p class="empty">No team changes yet.</p>'}
+  </section>`;
+}
+
+/* ---------- System (superadmins, IT Developers) ---------- */
+function systemView() {
+  const y = S.sys;
+  if (!y) return '<div class="center"><div class="spinner" role="status" aria-label="Loading"></div></div>';
+  const p = y.push || {}, failedJobs = y.cron.reduce((a, j) => a + Number(j.failed_24h), 0);
+  return `
+  <div class="kpis">
+    <div class="kpi"><span class="v">${p.ok ? 'Working' : 'Problem'}</span><span class="k">Push notifications${p.waiting ? ` · ${p.waiting} waiting` : ''}</span></div>
+    <div class="kpi"><span class="v num">${failedJobs}</span><span class="k">Scheduled job failures, last 24 h</span></div>
+    <div class="kpi"><span class="v num">${y.devices.buyer} / ${y.devices.rider}</span><span class="k">Phones registered: buyers / riders</span></div>
+    <div class="kpi"><span class="v num">${y.orders_active}</span><span class="k">Active orders now</span></div>
+  </div>
+  <section class="panel"><div class="panel-h"><h2>Push notifications</h2><span class="small muted">Checked ${hhmm(y.checked_at)}</span></div>
+    <div class="split" style="max-width:520px;padding:0 16px 14px">
+      <div class="trow"><span>Waiting to send</span><span class="num">${p.waiting ?? 0}</span></div>
+      <div class="trow"><span>Stuck over 2 minutes</span><span class="num">${p.stuck ?? 0}</span></div>
+      <div class="trow"><span>Failed in the last hour</span><span class="num">${p.failed_last_hour ?? 0}</span></div>
+      <div class="trow"><span>Expired in the last hour</span><span class="num">${p.expired_last_hour ?? 0}</span></div>
+      <div class="trow"><span>Last sent</span><span class="num">${p.last_sent ? ago(p.last_sent) + ' ago' : 'never'}</span></div>
+    </div>
+    ${p.sender_error ? `<p class="err" style="padding:0 16px 14px">Last error from the sender: ${esc(p.sender_error)}</p>` : ''}
+  </section>
+  <section class="panel"><div class="panel-h"><h2>Scheduled jobs</h2></div>
+    <div class="tablewrap"><table><tr><th>Job</th><th>Schedule</th><th class="r">Runs, 24 h</th><th class="r">Failed, 24 h</th><th>Last run</th><th>Last error</th></tr>
+    ${y.cron.map(j => `<tr><td><b>${esc(j.job)}</b>${j.active ? '' : ' <span class="small faint">(paused)</span>'}</td><td class="num small">${esc(j.schedule)}</td>
+      <td class="r num">${j.runs_24h}</td><td class="r num">${Number(j.failed_24h) ? `<b style="color:var(--bad)">${j.failed_24h}</b>` : 0}</td>
+      <td class="num small muted">${j.last_run ? ago(j.last_run) + ' ago' : 'never'}</td><td class="small">${esc(j.last_error || '')}</td></tr>`).join('')}
+    </table></div>
+  </section>`;
+}
+
+/* ---------- Live for the IT Developer: no buyers, no money ---------- */
+function itLiveView() {
+  const active = S.itOrders.filter(o => ACTIVE.includes(o.status)), done = S.itOrders.filter(o => !ACTIVE.includes(o.status));
+  const rows = list => `<div class="tablewrap"><table><tr><th>Order</th><th>Status</th><th>Shop</th><th>Placed</th></tr>
+    ${list.map(o => `<tr><td><b class="num">#${orderNo(o)}</b></td><td>${pill(o.status)}</td><td>${esc(o.vendor_name)}</td>
+      <td class="num small muted">${hhmm(o.created_at)}</td></tr>`).join('')}</table></div>`;
+  return `
+  <section class="panel"><div class="panel-h"><h2>Active orders</h2><span class="small muted num">${active.length}</span></div>
+    ${active.length ? rows(active) : '<p class="empty">No active orders right now.</p>'}</section>
+  <section class="panel"><div class="panel-h"><h2>Finished today</h2><span class="small muted num">${done.length}</span></div>
+    ${done.length ? rows(done) : '<p class="empty">Nothing finished yet today.</p>'}</section>`;
+}
+
+const capRm = () => Number(S.settings?.support_refund_cap ?? 30);
+const PROBLEM = { missing: 'Missing', damaged: 'Spilled or damaged', wrong: 'Wrong item', other: 'Other' };
+const REFUND_STATE = { done: 'Refunded', awaiting_approval: 'Waiting for a partner', declined: 'Declined' };
+const refundWhat = f => f.kind === 'full' ? 'Whole order' : esc(f.items_text || 'Items');
+function refundsBlock(list) {
+  return `<div style="border-top:1px solid var(--line);padding-top:12px;margin-top:4px"><h3>Refunds</h3><div class="split">
+    ${list.map(f => `<div class="trow" style="align-items:flex-start;gap:12px"><span><b>${refundWhat(f)}</b> · ${REFUND_STATE[f.status]}<br>
+      <span class="small muted">${esc(f.reason)} · asked by ${esc(f.requested_by_name || 'staff')}${f.approved_by && f.approved_by !== f.requested_by ? ` · ${f.status === 'declined' ? 'declined' : 'approved'} by ${esc(f.approved_by_name || 'a partner')}` : ''}${f.decision_note ? ` (“${esc(f.decision_note)}”)` : ''} · ${new Date(f.created_at).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span>
+      <span class="num">${fmt(f.buyer_amount)}</span></div>`).join('')}</div></div>`;
+}
+function msgList(c, empty) {
+  const who = m => m.sender_role === 'rider' ? `${esc(m.sender_name)} (rider)` : m.sender_role === 'buyer' ? `${esc(m.sender_name)} (buyer)` : esc(m.sender_name);
+  return c.messages.length ? `<div class="split" style="max-height:260px;overflow:auto">${c.messages.map(m => `<div class="trow" style="align-items:flex-start;gap:12px">
+      <span>${m.sender_role === 'system' ? `<i class="small muted">${esc(m.body)}</i>` : `<b class="small">${who(m)}</b><br>${esc(m.body)}`}</span><span class="num small muted">${hhmm(m.created_at)}</span></div>`).join('')}</div>`
+    : `<p class="small faint">${empty}</p>`;
+}
+
+/* ---------- Help: problem reports, help chats, refunds ---------- */
+function helpView() {
+  const reasonText = r => `${PROBLEM[r.reason]}${r.items.length ? ': ' + r.items.map(i => `${i.qty} × ${esc(i.name)}`).join(', ') : ''}`;
+  const row = r => `<tr class="click" data-act="openReport" data-v="${r.id}">
+      <td><b class="num">#UM-${r.order_no}</b></td><td>${esc(r.vendor_name)}</td><td>${esc(r.buyer_name)}</td>
+      <td>${reasonText(r)}${r.photo_paths.length ? ` <span class="small muted">· ${r.photo_paths.length} photo${r.photo_paths.length > 1 ? 's' : ''}</span>` : ''}${r.refund_waiting ? ' <span class="pill p-paid">Refund waiting</span>' : ''}</td>
+      <td class="num small">${r.status === 'open' ? (r.last_from_buyer ? `<b style="color:var(--bad)">Buyer waiting · ${ago(r.last_message_at)}</b>` : ago(r.created_at) + ' ago') : esc(r.outcome || '')}</td></tr>`;
+  const head = last => `<tr><th>Order</th><th>Shop</th><th>Buyer</th><th>Problem</th><th>${last}</th></tr>`;
+  return `
+  ${S.waiting.length ? `<section class="panel"><div class="panel-h"><h2>${isSuper() ? 'Refunds waiting for your approval' : 'Refunds waiting for a partner'}</h2>
+      <span class="small muted">Customer service can refund up to ${fmt(capRm())} alone</span></div>
+    <div class="tablewrap"><table><tr><th>Order</th><th>What</th><th class="r">Amount</th><th>Asked by</th><th>Reason</th>${isSuper() ? '<th></th>' : ''}</tr>
+      ${S.waiting.map(f => `<tr><td><button class="link" data-act="openOrder" data-v="${f.order_id}"><b class="num">#UM-${f.order_no}</b></button></td><td>${refundWhat(f)}</td>
+        <td class="r num"><b>${fmt(f.buyer_amount)}</b></td><td>${esc(f.requested_by_name || 'staff')}<br><span class="small muted">${ago(f.created_at)} ago</span></td><td>${esc(f.reason)}</td>
+        ${isSuper() ? `<td class="r"><button class="btn ok" data-act="refundApprove" data-v="${f.id}">Approve</button> <button class="btn danger" data-act="refundDecline" data-v="${f.id}">Decline</button></td>` : ''}</tr>`).join('')}
+    </table></div></section>` : ''}
+  <section class="panel"><div class="panel-h"><h2>Problem reports</h2><span class="small muted">Buyers report within 24 hours of delivery. Open one to chat and refund.</span></div>
+    ${S.reports.length ? `<div class="tablewrap"><table>${head('Waiting')}${S.reports.map(row).join('')}</table></div>` : '<p class="empty">No open reports.</p>'}
+  </section>
+  <section class="panel"><div class="panel-h"><h2>Resolved in the last 14 days</h2></div>
+    ${S.resolved.length ? `<div class="tablewrap"><table>${head('Outcome')}${S.resolved.map(row).join('')}</table></div>` : '<p class="empty">Nothing resolved yet.</p>'}
+  </section>`;
+}
+
+// What an item refund of the chosen quantities gives back; whole order = total less earlier refunds.
+function refundPreview() {
+  const d = S.sheet?.detail; if (!d) return 0;
+  if (S.sheet.refundKind === 'full') return r2(d.r.total - d.refunds.filter(f => f.status === 'done').reduce((a, f) => a + Number(f.buyer_amount), 0));
+  return r2(d.lines.reduce((a, l) => a + Number(l.unit_buyer_price) * (Number(S.sheet.qty[l.id]) || 0), 0));
+}
+function refundedQty(d, lineId) {
+  return d.refunds.filter(f => f.status !== 'declined' && f.kind === 'items')
+    .reduce((a, f) => a + f.items.filter(i => i.order_item_id === lineId).reduce((b, i) => b + Number(i.qty), 0), 0);
+}
+function reportSheet() {
+  const s = S.sheet, d = s.detail;
+  if (!d) return `<div class="sheet-bg" data-act="closeSheet"><div class="sheet wide" data-stop="1"><div class="center" style="padding:30px"><div class="spinner" role="status" aria-label="Loading"></div></div></div></div>`;
+  const r = d.r, open = r.status === 'open', waiting = d.refunds.some(f => f.status === 'awaiting_approval');
+  const fullDone = r.order_status === 'refunded';
+  const canRefund = !waiting && !fullDone && r.order_status === 'delivered';
+  const amt = refundPreview();
+  return `<div class="sheet-bg" data-act="closeSheet"><div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-stop="1">
+    <div class="row" style="justify-content:space-between"><h2 id="sh-t">Problem with #UM-${r.order_no}</h2><span class="pill ${open ? 'p-paid' : 'p-delivered'}">${open ? 'Open' : 'Resolved'}</span></div>
+    <p class="small muted">${esc(r.buyer_name)} · ${esc(r.vendor_name)} · delivered ${new Date(r.delivered_at).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · paid ${fmt(r.total)} ·
+      <button class="link" data-act="openOrder" data-v="${r.order_id}">Open the order</button></p>
+    <p><b>${PROBLEM[r.reason]}</b>${r.items.length ? ': ' + r.items.map(i => `${i.qty} × ${esc(i.name)}`).join(', ') : ''}${r.note ? ` — “${esc(r.note)}”` : ''}</p>
+    ${d.photos.length ? `<div class="row" style="gap:8px;flex-wrap:wrap">${d.photos.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Photo ${i + 1} from the buyer" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>`).join('')}</div>
+      <p class="small faint">Photo links work for 10 minutes; reopen the report for new ones. Photos are deleted 7 days after the chat closes.</p>` : ''}
+    ${!open && r.outcome ? `<p class="small">Outcome: ${esc(r.outcome)}</p>` : ''}
+    <div class="cols2">
+      <div><h3>Help chat with the buyer</h3>${msgList(d.help, 'No messages.')}
+        ${d.help.open ? `<form class="row" data-form="helpReply" style="margin-top:8px"><div class="input" style="flex:1"><input id="f-help-msg" maxlength="500" placeholder="Reply to the buyer" aria-label="Reply to the buyer" autocomplete="off"></div>
+          <button class="btn navy" type="submit">Send</button></form>` : '<p class="small faint">The help chat is closed.</p>'}</div>
+      <div><h3>Chat between buyer and rider</h3>${d.delivery.exists ? msgList(d.delivery, 'No messages.') : '<p class="small faint">No delivery chat (or it was deleted).</p>'}</div>
+    </div>
+    ${d.refunds.length ? refundsBlock(d.refunds) : ''}
+    ${canRefund ? `<form data-form="refundReport" style="border-top:1px solid var(--line);padding-top:12px;margin-top:8px">
+      <h3>Refund</h3>
+      <div class="row" style="gap:8px;margin-bottom:8px">
+        <button type="button" class="chip" data-act="refundKind" data-v="items" aria-pressed="${s.refundKind === 'items'}">Chosen items</button>
+        <button type="button" class="chip" data-act="refundKind" data-v="full" aria-pressed="${s.refundKind === 'full'}">Whole order</button></div>
+      ${s.refundKind === 'items' ? `<div class="split" style="max-width:520px">${d.lines.map(l => { const left = l.qty - refundedQty(d, l.id); return `<div class="trow">
+          <span>${esc(l.name)} <span class="small muted">· ${fmt(l.unit_buyer_price)} each · ${left} of ${l.qty} left to refund</span></span>
+          <label class="input" style="width:90px"><input id="f-rq-${l.id}" data-refund-qty="${l.id}" class="num" type="number" min="0" max="${left}" step="1" value="${s.qty[l.id] || 0}" aria-label="How many ${esc(l.name)} to refund" ${left ? '' : 'disabled'}></label></div>`; }).join('')}</div>` : ''}
+      <div class="row" style="flex-wrap:wrap;margin-top:8px"><div class="input" style="flex:1;min-width:220px"><input id="f-refund-reason" maxlength="200" placeholder="Reason (goes in the audit log)" aria-label="Refund reason"></div>
+        <button class="btn danger" type="submit">Refund <span id="refund-amt" class="num">${fmt(amt)}</span></button></div>
+      <p class="small muted" id="refund-note">${role() === 'support' ? `Up to ${fmt(capRm())} is refunded at once; more waits for a partner.` : 'Refunded at once.'} Item refunds leave the order delivered: the shop gives up its share of those items, UMakan the rest. Delivery and service fees stay.</p>
+    </form>` : waiting ? '<p class="small" style="margin-top:8px">A refund is waiting for a partner’s approval.</p>' : fullDone ? '<p class="small" style="margin-top:8px">The whole order is refunded.</p>' : ''}
+    ${open ? `<form class="row" data-form="resolve" style="flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;margin-top:8px">
+      <div class="input" style="flex:1;min-width:220px"><input id="f-outcome" maxlength="200" placeholder="How it was sorted out (the buyer sees this)" aria-label="Outcome"></div>
+      <button class="btn ok" type="submit">Resolve and close the chat</button></form>` : ''}
+    <button class="btn ghost block" data-act="closeSheet">Close</button>
+  </div></div>`;
+}
+function declineSheet() {
+  return `<div class="sheet-bg" data-act="closeSheet"><form class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-form="decline" data-stop="1">
+    <h2 id="sh-t">Decline this refund?</h2><p class="small muted">Customer service and the buyer’s help chat see your reason.</p>
+    <div class="input"><input id="f-decline" maxlength="200" placeholder="Reason" aria-label="Reason for declining"></div>
+    <button class="btn danger block" type="submit">Decline refund</button>
+    <button class="btn ghost block" type="button" data-act="closeSheet">Cancel</button></form></div>`;
+}
+
+// The buyer–rider chat for an order, read only.
+function chatBlock(c) {
+  const who = m => m.sender_role === 'rider' ? `${esc(m.sender_name)} (rider)` : m.sender_role === 'buyer' ? `${esc(m.sender_name)} (buyer)` : esc(m.sender_name);
+  return `<div style="border-top:1px solid var(--line);padding-top:12px;margin-top:4px">
+    <h3>Chat between buyer and rider</h3>
+    ${!c.exists ? '<p class="small faint">No chat yet: it opens when a rider takes the job.</p>'
+      : c.messages.length ? `<div class="split" style="max-height:240px;overflow:auto">${c.messages.map(m => `<div class="trow" style="align-items:flex-start;gap:12px">
+          <span><b class="small">${who(m)}</b><br>${esc(m.body)}</span><span class="num small muted">${hhmm(m.created_at)}</span></div>`).join('')}</div>`
+      : '<p class="small faint">No messages.</p>'}
+    <p class="small faint" style="margin-top:6px">Read only. ${c.open ? 'Updates live.' : 'Closed when the order finished.'} Deleted 7 days after the order ends.</p></div>`;
+}
+
+function confirmSheet() {
+  const s = S.sheet;
+  return `<div class="sheet-bg" data-act="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-stop="1">
+    <h2 id="sh-t">${esc(s.title)}</h2><p class="muted small">${esc(s.body)}</p>
+    <button class="btn danger block" data-act="confirmYes">${esc(s.yes)}</button>
+    <button class="btn ghost block" data-act="closeSheet">Cancel</button></div></div>`;
+}
+
+function view() {
+  if (S.loading) return `<div class="center"><div class="spinner" role="status" aria-label="Loading"></div><p class="muted">Loading…</p></div>`;
+  if (!S.account) return authView();
+  if (!role()) return `<div class="auth"><img class="logo" src="logo-full.webp" alt="UMakan">${S.email
+    ? `<h1>Not on the team yet</h1><p class="muted">You’re signed in with Google as <b>${esc(S.email)}</b>. Ask the superadmin to add this email in Team, then sign in again.</p>`
+    : `<h1>Not an admin account</h1><p class="muted">This number doesn’t have UMakan ops access. Shops use the vendor console instead.</p>`}
+    <button class="btn ghost block" data-act="signout">Sign out</button></div>`;
+  const active = S.orders.filter(o => ACTIVE.includes(o.status)).length, pending = S.runners.filter(r => r.status === 'pending').length;
+  const apps = S.applications.filter(a => a.status === 'pending').length;
+  const tabs = [['dash', 'Dashboard'], ['live', 'Live' + (active ? `<span class="badge num">${active}</span>` : '')],
+                ['help', 'Help' + (S.reports.length + S.waiting.length ? `<span class="badge num">${S.reports.length + S.waiting.length}</span>` : '')], ['money', 'Money today'], ['history', 'Order history'], ['fees', 'Fees'], ['locations', 'Locations'],
+                ['runners', 'Runners' + (pending ? `<span class="badge num">${pending}</span>` : '')], ['shops', 'Shops'],
+                ['apps', 'Shop applications' + (apps ? `<span class="badge num">${apps}</span>` : '')], ['team', 'Team'], ['system', 'System']]
+    .filter(([k]) => TABS_FOR[role()].includes(k));
+  const body = { dash: dashView, history: historyView, live: role() === 'it_dev' ? itLiveView : liveView, money: moneyView, fees: feesView, locations: locationsView, runners: runnersView,
+                 shops: shopsView, shop: shopView, apps: appsView, team: teamView, system: systemView, help: helpView }[S.tab]();
+  const sheet = S.sheet ? ({ order: orderSheet, rejectApp: rejectAppSheet, report: reportSheet, decline: declineSheet }[S.sheet.kind] || confirmSheet)() : '';
+  const current = S.tab === 'shop' ? 'shops' : S.tab;   // the shop editor sits under Shops
+  return `${headerView()}<main class="wrap"><nav class="tabs" aria-label="Sections">${tabs.map(([k, l]) => `<button class="chip" data-act="tab" data-v="${k}" aria-pressed="${current === k}">${l}</button>`).join('')}</nav>${pushBanner()}${body}</main>${sheet}`;
+}
+
+let chatChan = null, chatChanId = null;
+function followChat() {
+  // Order sheet: the delivery chat (order:<id>). Report sheet: the help chat (help:<id>) and the delivery chat.
+  const staff = isSuper() || role() === 'support';
+  const want = !staff ? null : S.sheet?.kind === 'order' ? S.sheet.id : S.sheet?.kind === 'report' && S.sheet.orderId ? S.sheet.orderId : null;
+  const key = want && S.sheet.kind + ':' + want;
+  if (key === chatChanId) return;
+  (chatChan || []).forEach(c => sb.removeChannel(c));
+  chatChan = null; chatChanId = key;
+  if (!want) return;
+  const kind = S.sheet.kind;
+  const reload = () => act(async () => {
+    if (S.sheet?.kind === 'order' && kind === 'order' && S.sheet.id === want) { S.sheet.detail = await loadOrderDetail(want); render(); }
+    if (S.sheet?.kind === 'report' && kind === 'report' && S.sheet.orderId === want) { S.sheet.detail = await loadReportDetail(S.sheet.id); render(); }
+  });
+  chatChan = (kind === 'order' ? ['order:'] : ['order:', 'help:']).map(t =>
+    sb.channel(t + want, { config: { private: true } }).on('broadcast', { event: 'chat_message' }, reload).subscribe());
+}
+function render() {
+  followChat();
+  const a = document.activeElement, id = a && a.id, val = a && 'value' in a ? a.value : null;
+  app.innerHTML = view();
+  if (id) { const el = document.getElementById(id); if (el) { if (val !== null && el.value !== val) el.value = val; el.focus(); } }
+}
+// Times like "5 min" and the stuck alerts depend on the clock.
+setInterval(() => { if (role() && !S.sheet && !document.hidden) render(); }, 30000);
+
+/* ---------- Actions ---------- */
+async function openReport(id) {
+  const r = S.reports.concat(S.resolved).find(x => x.id === id);
+  S.sheet = { kind: 'report', id, orderId: r?.order_id, detail: null, refundKind: 'items', qty: Object.fromEntries((r?.items || []).map(i => [i.order_item_id, i.qty])) };
+  render();
+  try { S.sheet.detail = await loadReportDetail(id); S.sheet.orderId = S.sheet.detail.r.order_id; render(); }
+  catch (e) { toast(friendly(e), true); }
+}
+async function openOrder(id) {
+  S.sheet = { kind: 'order', id, detail: null }; render();
+  try {
+    if (!S.orders.some(o => o.id === id)) { S.extra[id] = await call(sb.from('admin_orders').select('*').eq('id', id).single()); render(); }
+    S.sheet.detail = await loadOrderDetail(id); render();
+  }
+  catch (e) { toast(friendly(e), true); }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.classList.contains('sheet-bg') && e.target.closest('[data-stop]')) return;
+  const v = b.dataset.v;
+  switch (b.dataset.act) {
+    case 'period': {
+      const P = S[b.dataset.k];
+      P.preset = v;
+      if (v === 'custom') { if (!P.from) [P.from, P.to] = presetRange('7d').map(ymd); render(); }
+      loadPeriod(b.dataset.k);
+      break;
+    }
+    case 'histView': S.history.view = v; render(); break;
+    case 'csv': downloadCsv(); break;
+    case 'authBack': Object.assign(S.auth, { step: 'phone', err: '', code: '' }); render(); break;
+    case 'google': {
+      // Back to this same page after Google; staff access still comes only from Team.
+      Object.assign(S.auth, { busy: true, err: '' }); render();
+      sb.auth.signInWithOAuth({ provider: 'google',
+        options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })
+        .then(({ error }) => { if (error) { Object.assign(S.auth, { busy: false, err: friendly(error) }); render(); } });
+      break;
+    }
+    case 'tab':
+      S.tab = v; render();
+      if (v === 'dash' || v === 'history') { loadPeriod(v); if (v === 'dash') reloadSoon(['help']); }
+      if (v === 'runners') reloadSoon(['runners']);
+      if (v === 'shops') reloadSoon(['vendors', 'orders']);
+      if (v === 'apps') reloadSoon(['applications', 'vendors']);   // vendors: approved rows show the shop's current name
+      if (v === 'fees') { S.feeForm = feeFormFrom(S.settings); render(); reloadSoon(['settings', 'feelog']); }
+      if (v === 'team') reloadSoon(['team']);
+      if (v === 'system') reloadSoon(['system']);
+      if (v === 'locations') act(async () => { await Promise.all([loadVendors(), loadDrops(), loadSettings()]); await loadDists(); render(); });
+      break;
+    case 'openOrder': openOrder(v); break;
+    case 'openReport': openReport(v); break;
+    case 'refundKind': S.sheet.refundKind = v; render(); break;
+    case 'refundApprove': {
+      const f = S.waiting.find(x => x.id === v);
+      S.sheet = { kind: 'confirm', title: `Refund ${fmt(f.buyer_amount)} for #UM-${f.order_no}?`, yes: 'Approve refund',
+        body: `${f.kind === 'full' ? 'The whole order' : f.items_text}. Asked by ${f.requested_by_name || 'customer service'}: “${f.reason}”. The buyer is told straight away.`,
+        run: () => act(async () => { await call(sb.rpc('refund_decide', { p_refund: v, p_approve: true, p_note: null })); S.sheet = null; await Promise.all([loadHelp(), loadOrders()]); render(); },
+                       `Refund approved. Send ${fmt(f.buyer_amount)} back by ${refundDue()}.`) };
+      render(); break;
+    }
+    case 'refundDecline': S.sheet = { kind: 'decline', id: v }; render(); document.getElementById('f-decline')?.focus(); break;
+    case 'closeSheet': S.sheet = null; render(); break;
+    case 'weather': {
+      const on = !S.settings.weather_mode;
+      act(async () => { await call(sb.rpc('admin_set_weather', { p_on: on })); await loadSettings(); render(); },
+          on ? 'Weather mode on. Delivery fees include the surcharge.' : 'Weather mode off.');
+      break;
+    }
+    case 'runnerStatus': {
+      const r = S.runners.find(x => x.user_id === v), st = b.dataset.s;
+      const run = () => act(async () => { await call(sb.rpc('admin_set_runner_status', { p_runner: v, p_status: st })); S.sheet = null; await loadRunners(); render(); },
+                            { active: `${r.short_name} can now take jobs`, suspended: `${r.short_name} suspended`, rejected: `${r.short_name}’s application rejected` }[st]);
+      if (st === 'active') run();
+      else { S.sheet = { kind: 'confirm', title: st === 'suspended' ? `Suspend ${r.full_name}?` : `Reject ${r.full_name}’s application?`,
+                         body: st === 'suspended' ? 'They go offline and can’t take jobs until an admin reactivates them.' : 'They won’t be able to take jobs. You can approve them later if this was a mistake.',
+                         yes: st === 'suspended' ? 'Suspend runner' : 'Reject application', run }; render(); }
+      break;
+    }
+    case 'vendorActive': {
+      const vd = S.vendors.find(x => x.id === v), on = b.dataset.s === 'on';
+      const run = () => act(async () => { await call(sb.rpc('admin_set_vendor_active', { p_vendor: v, p_active: on })); S.sheet = null; await loadVendors(); render(); },
+                            on ? `${vd.name} is now live on UMakan` : `${vd.name} taken off UMakan`);
+      if (on) run();
+      else { S.sheet = { kind: 'confirm', title: `Take ${vd.name} off UMakan?`, body: 'Buyers won’t see the shop or its menu until an admin puts it back. Orders already placed carry on.', yes: 'Take off app', run }; render(); }
+      break;
+    }
+    case 'openShop': openShop(v); break;
+    case 'approveApp': { const a = S.applications.find(x => x.id === v); act(async () => {
+      const vendorId = await call(sb.rpc('admin_review_vendor_application', { p_application: v, p_approve: true }));
+      await Promise.all([loadApplications(), loadVendors()]);
+      await openShop(vendorId);
+    }, `${a.display_name} approved. Check the menu, set the map location, then put it on the app.`); break; }
+    case 'rejectApp': S.sheet = { kind: 'rejectApp', id: v }; render(); document.getElementById('f-app-reason')?.focus(); break;
+    case 'toggleItem': { const it = S.shopMenu.find(x => x.id === v); act(async () => {
+      await call(sb.from('menu_items').update({ is_available: !it.is_available }).eq('id', v)); await loadShopMenu(); render();
+    }, it.is_available ? `${it.name} marked sold out` : `${it.name} available again`); break; }
+    case 'removeItem': { const it = S.shopMenu.find(x => x.id === v);
+      S.sheet = { kind: 'confirm', title: `Remove ${it.name}?`, yes: 'Remove from menu',
+                  body: 'Buyers won’t see it any more. Past orders keep their record. To hide it for today only, switch it to sold out instead.',
+                  run: () => act(async () => { await call(sb.from('menu_items').update({ deleted_at: new Date().toISOString() }).eq('id', v));
+                                               S.sheet = null; await loadShopMenu(); render(); }, `${it.name} removed`) };
+      render(); break; }
+    case 'editDrop': { const d = S.drops.find(x => x.id === v);
+      S.dropForm = { id: d.id, name: d.name, type: d.type, lat: d.lat ?? '', lng: d.lng ?? '', active: d.is_active, err: '' };
+      render(); document.getElementById('drop-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('f-drop-name')?.focus(); break; }
+    case 'dropCancel': S.dropForm = blankDrop(); render(); break;
+    case 'dropActive': { const d = S.drops.find(x => x.id === v), on = !d.is_active;
+      if (on && d.lat == null) {   // no pin, no distance, no delivery fee: set the pin first
+        S.dropForm = { id: d.id, name: d.name, type: d.type, lat: '', lng: '', active: true, err: 'Set this location’s map pin first, then save to show it to buyers.' };
+        render(); document.getElementById('drop-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('f-drop-lat')?.focus(); break;
+      }
+      const run = () => act(async () => {
+        await call(sb.rpc('admin_save_drop_point', { p_id: d.id, p_type: d.type, p_name: d.name, p_lat: d.lat, p_lng: d.lng, p_active: on }));
+        S.sheet = null; if (S.dropForm?.id === d.id) S.dropForm.active = on; await loadDrops(); render();
+      }, on ? `${d.name} is shown to buyers again` : `${d.name} hidden from buyers`);
+      if (on) run();
+      else { S.sheet = { kind: 'confirm', title: `Hide ${d.name}?`, yes: 'Hide location', run,
+                         body: 'Buyers won’t be able to choose it for new orders. Orders already on the way carry on, and you can show it again any time.' }; render(); }
+      break; }
+    case 'distReset': act(async () => {
+      await call(sb.rpc('admin_set_distance', { p_vendor: S.distShop, p_drop: v, p_km: null })); await loadDists(); render();
+    }, 'Back to the straight-line distance'); break;
+    case 'confirmYes': S.sheet?.run?.(); break;
+    case 'teamRemove': { const t = S.team.find(x => x.user_id === v);
+      S.sheet = { kind: 'confirm', title: `Remove ${t.display_name}?`, yes: 'Remove from the team',
+                  body: `They lose access to UMakan Ops straight away. Their past actions stay in the records.`,
+                  run: () => act(async () => { await call(sb.rpc('team_remove', { p_user: v })); S.sheet = null; await loadTeam(); render(); },
+                                 `${t.display_name} removed`) };
+      render(); break; }
+    case 'feeReset': S.feeForm = feeFormFrom(S.settings); render(); break;
+    case 'shareMode': if (S.feeForm) { S.feeForm.delivery_share_mode = v; render(); document.getElementById(v === 'fixed' ? 'f-fee-delivery_share_fixed' : 'f-fee-rider_rate')?.focus(); } break;
+    case 'signout': act(async () => { await sb.auth.signOut(); teardown(); render(); }); break;
+  }
+});
+// Refund amount preview while choosing quantities (no full re-render, so typing isn't interrupted).
+document.addEventListener('input', e => {
+  const id = e.target.dataset?.refundQty;
+  if (!id || S.sheet?.kind !== 'report') return;
+  const max = Number(e.target.max), n = Math.max(0, Math.min(max, Math.round(Number(e.target.value) || 0)));
+  S.sheet.qty[id] = n;
+  const out = document.getElementById('refund-amt'); if (out) out.textContent = fmt(refundPreview());
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); } });
+document.addEventListener('input', e => {
+  const id = e.target.id, val = e.target.value;
+  if (id === 'f-phone') S.auth.phone = val;
+  if (id === 'f-otp') S.auth.code = val;
+  // Keep half-typed forms in state so a live refresh never wipes them.
+  const shopField = { 'f-shop-name': 'name', 'f-shop-place': 'place', 'f-shop-category': 'category', 'f-shop-prepmin': 'prep_min', 'f-shop-prepmax': 'prep_max' }[id];
+  if (shopField && S.shopForm) S.shopForm[shopField] = val;
+  if (e.target.dataset.fee && S.feeForm) {
+    S.feeForm[e.target.dataset.fee] = val;
+    const ex = document.getElementById('fee-example');
+    if (ex) ex.innerHTML = feeExample(S.feeForm);   // update the example without redrawing the form
+  }
+  const dropField = { 'f-drop-name': 'name', 'f-drop-type': 'type', 'f-drop-lat': 'lat', 'f-drop-lng': 'lng' }[id];
+  if (dropField && S.dropForm) {
+    const both = (id === 'f-drop-lat' || id === 'f-drop-lng') && val.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (both) { S.dropForm.lat = both[1]; S.dropForm.lng = both[2]; e.target.blur(); render(); document.getElementById('f-drop-lng')?.focus(); }
+    else S.dropForm[dropField] = val;
+  }
+  if (id === 'f-drop-active' && S.dropForm) S.dropForm.active = e.target.checked;
+  if (id === 'f-new-name') S.newItem.name = val;
+  if (id === 'f-new-price') S.newItem.price = val;
+  if (id === 'f-new-section') S.newItem.section = val;
+  if ((id === 'f-loc-lat' || id === 'f-loc-lng') && S.locForm) {
+    // Google Maps copies "3.12345, 101.65432": accept both numbers pasted into one box.
+    const both = val.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (both) { S.locForm.lat = both[1]; S.locForm.lng = both[2]; e.target.blur(); render(); document.getElementById('f-loc-lng')?.focus(); }
+    else S.locForm[id === 'f-loc-lat' ? 'lat' : 'lng'] = val;
+  }
+});
+
+// Locations tab: pick a shop for the distance table; a typed distance saves when the box loses focus.
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.period) {
+    const P = S[el.dataset.period];
+    P[el.dataset.end] = el.value;
+    loadPeriod(el.dataset.period);
+    return;
+  }
+  if (el.id === 'f-h-vendor' || el.id === 'f-h-runner' || el.id === 'f-h-status') {
+    S.history[el.id.slice(4)] = el.value;
+    loadPeriod('history');
+    return;
+  }
+  if (el.dataset.teamRole && el.value === 'superadmin') {
+    const t = S.team.find(x => x.user_id === el.dataset.teamRole);
+    el.value = t.role;
+    S.sheet = { kind: 'confirm', title: `Hand superadmin to ${t.display_name}?`, yes: 'Hand over superadmin',
+                body: `${t.display_name} becomes the superadmin. You become an Admin: you keep everything else, but only they can add, change or remove staff from now on.`,
+                run: () => act(async () => { await call(sb.rpc('team_set_role', { p_user: t.user_id, p_role: 'superadmin' })); S.sheet = null; await boot(); },
+                               `${t.display_name} is now the superadmin`) };
+    render(); return;
+  }
+  if (el.dataset.teamRole) {
+    const t = S.team.find(x => x.user_id === el.dataset.teamRole);
+    act(async () => { await call(sb.rpc('team_set_role', { p_user: t.user_id, p_role: el.value })); await loadTeam(); render(); },
+        `${t.display_name} is now ${ROLE_LABEL[el.value]}`).then(() => { if (S.team.find(x => x.user_id === t.user_id)?.role !== el.value) render(); });
+    return;
+  }
+  if (el.id === 'f-team-role') { S.teamForm.role = el.value; return; }
+  if (el.id === 'f-dist-shop') { S.distShop = el.value; render(); return; }
+  if (!el.dataset.dist) return;
+  const r = S.dists.find(x => x.vendor_id === S.distShop && x.drop_point_id === el.dataset.dist);
+  const raw = el.value.trim(), kmv = raw === '' ? null : Math.round(parseFloat(raw) * 10) / 10;
+  if (kmv !== null && !(kmv >= 0.1 && kmv <= 30)) { toast('Enter a distance between 0.1 and 30 km.', true); el.value = r.set_km == null ? '' : Number(r.set_km).toFixed(1); return; }
+  if (kmv === (r.set_km == null ? null : Number(r.set_km))) return;
+  const shop = S.vendors.find(v => v.id === S.distShop)?.name, to = S.drops.find(d => d.id === el.dataset.dist)?.name;
+  act(async () => {
+    await call(sb.rpc('admin_set_distance', { p_vendor: S.distShop, p_drop: el.dataset.dist, p_km: kmv }));
+    await loadDists(); el.blur(); render();
+  }, kmv === null ? 'Back to the straight-line distance' : `${shop} to ${to} is now ${kmv.toFixed(1)} km`);
+});
+
+// Menu item name and price save when the box loses focus.
+document.addEventListener('change', e => {
+  const el = e.target, field = el.dataset.field, id = el.dataset.id;
+  if (!field || S.tab !== 'shop') return;
+  const it = S.shopMenu.find(x => x.id === id);
+  if (field === 'name') {
+    const name = el.value.trim();
+    if (name === it.name) return;
+    if (name.length < 2) { toast('Item name needs at least 2 characters.', true); el.value = it.name; return; }
+    act(async () => { await call(sb.from('menu_items').update({ name }).eq('id', id)); await loadShopMenu(); el.blur(); render(); }, `Renamed to ${name}`);
+  }
+  if (field === 'price') {
+    const price = r2(parseFloat(el.value));
+    if (!(price >= 0.5 && price <= 200)) { toast('Enter a price between RM0.50 and RM200.00.', true); el.value = Number(it.price).toFixed(2); return; }
+    if (price === Number(it.price)) return;
+    act(async () => { await call(sb.from('menu_items').update({ price }).eq('id', id)); await loadShopMenu(); el.blur(); render(); },
+        `${it.name} now ${fmt(price)} (shop price)`);
+  }
+});
+
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target.dataset.form, a = S.auth;
+  if (f === 'phone') {
+    const n = normPhone(a.phone);
+    if (!n) { a.err = 'Enter a Malaysian mobile number, e.g. 12-345 6789.'; render(); return; }
+    a.busy = true; a.err = ''; render();
+    const { error } = await sb.auth.signInWithOtp({ phone: '+60' + n, options: { channel: 'sms' } });   // codes go by SMS (iSMS)
+    a.busy = false;
+    if (error) { a.err = friendly(error); render(); return; }
+    Object.assign(a, { norm: n, step: 'otp', code: '' }); render();
+    document.getElementById('f-otp')?.focus();
+  }
+  if (f === 'otp') {
+    if (!/^\d{6}$/.test(a.code.trim())) { a.err = 'Enter the 6-digit code from the SMS.'; render(); return; }
+    a.busy = true; a.err = ''; render();
+    const { error } = await sb.auth.verifyOtp({ phone: '+60' + a.norm, token: a.code.trim(), type: 'sms' });
+    a.busy = false;
+    if (error) { a.err = 'That code doesn’t match or has expired. Check your SMS and try again.'; render(); return; }
+    await boot();
+  }
+  if (f === 'teamAdd') {
+    const t = S.teamForm;
+    t.phone = document.getElementById('f-team-phone').value; t.name = document.getElementById('f-team-name').value;
+    t.role = document.getElementById('f-team-role').value;
+    try {
+      await call(sb.rpc('team_add', { p_phone: t.phone, p_role: t.role, p_name: t.name }));
+      toast(`${t.name.trim()} added as ${ROLE_LABEL[t.role]}`);
+      S.teamForm = { phone: '', name: '', role: 'support', err: '' };
+      await loadTeam();
+    } catch (err) { t.err = err.message || friendly(err); }
+    render(); return;
+  }
+  if (f === 'shopDetails') {
+    const s = S.shopForm;
+    s.err = '';
+    try {
+      await call(sb.rpc('admin_update_vendor', { p_vendor: S.shopId, p_name: s.name, p_place: s.place, p_category: s.category,
+                                                 p_prep_min: parseInt(s.prep_min, 10), p_prep_max: parseInt(s.prep_max, 10) }));
+      await loadVendors(); render(); toast('Shop details saved. Buyers see the change straight away.');
+    } catch (err) { s.err = friendly(err); render(); }
+  }
+  if (f === 'add') {
+    const n = S.newItem, name = n.name.trim(), price = r2(parseFloat(n.price));
+    n.section = document.getElementById('f-new-section').value;
+    if (name.length < 2) { n.err = 'Enter the item name buyers will see.'; render(); return; }
+    if (!(price >= 0.5 && price <= 200)) { n.err = 'Enter a price between RM0.50 and RM200.00.'; render(); return; }
+    try {
+      const sort = Math.max(0, ...S.shopMenu.filter(i => i.section === n.section).map(i => i.sort_order)) + 1;
+      await call(sb.from('menu_items').insert({ vendor_id: S.shopId, name, price, section: n.section, sort_order: sort }));
+      S.newItem = { name: '', price: '', section: n.section, err: '' };
+      document.activeElement?.blur();   // otherwise render() puts the old typed value back
+      await loadShopMenu(); render(); toast(`${name} added at ${fmt(price)}`);
+    } catch (err) { n.err = err.code === '23505' ? 'This shop already has an item with that name.' : friendly(err); render(); }
+  }
+  if (f === 'fees') {
+    const form = S.feeForm, v = feeValues(form);
+    form.err = '';
+    if (Object.values(v).some(x => x === null)) { form.err = 'Fill in every box with a number.'; render(); return; }
+    if (!(v.svc_flat_upto < v.svc_upto_1 && v.svc_upto_1 < v.svc_upto_2)) {
+      form.err = 'Each service fee band must end above the one before it, e.g. RM30, RM50, RM100.'; render(); return;
+    }
+    const diff = fields => fields.filter(([k]) => Number(v[k]) !== Number(S.settings[k]));
+    const mode = shareMode(form), modeChanged = mode !== S.settings.delivery_share_mode;
+    const shareChanged = modeChanged || diff(SHARE_FIELDS).length > 0;
+    const changed = [...diff(FEE_FIELDS), ...diff(SVC_FIELDS), ...diff(BONUS_FIELDS), ...diff(SHARE_FIELDS)];
+    if (!changed.length && !modeChanged) { toast('Nothing to save: these are the current fees.'); return; }
+    const isFixed = m => m === 'fixed' ? 1 : 0;
+    const list = [...(modeChanged ? [`UMakan share of delivery: ${feeLogValue('delivery_share_mode', isFixed(S.settings.delivery_share_mode))} → ${feeLogValue('delivery_share_mode', isFixed(mode))}`] : []),
+      ...changed.map(([k, label]) => `${label}: ${feeLogValue(k, S.settings[k])} → ${feeLogValue(k, v[k])}`)].join('; ');
+    S.sheet = { kind: 'confirm', title: 'Change UMakan’s fees?', yes: 'Save fees',
+      body: `${list}. New orders use these straight away; orders already placed keep their prices.`,
+      run: async () => {
+        S.sheet = null;
+        try {
+          if (diff(FEE_FIELDS).length) await call(sb.rpc('admin_update_fees', { p_vendor_rate: v.vendor_rate, p_buyer_rate: Number(S.settings.buyer_rate),
+            p_rider_rate: v.rider_rate, p_fee_up_to_1km: v.fee_up_to_1km, p_fee_up_to_2km: v.fee_up_to_2km, p_fee_over_2km: v.fee_over_2km,
+            p_surcharge: v.surcharge, p_fee_cap: v.fee_cap }));
+          if (diff(SVC_FIELDS).length) await call(sb.rpc('admin_update_service_fee', { p_min_order: v.min_order, p_flat: v.svc_flat,
+            p_flat_upto: v.svc_flat_upto, p_rate_1: v.svc_rate_1, p_upto_1: v.svc_upto_1, p_rate_2: v.svc_rate_2, p_upto_2: v.svc_upto_2,
+            p_rate_3: v.svc_rate_3 }));
+          if (diff(BONUS_FIELDS).length) await call(sb.rpc('admin_update_rider_bonus', { p_every: v.bonus_every, p_amount: v.bonus_amount }));
+          if (shareChanged) await call(sb.rpc('admin_update_delivery_share', { p_mode: mode, p_fixed: v.delivery_share_fixed }));
+          await Promise.all([loadSettings(), loadFeeLog()]);
+          S.feeForm = feeFormFrom(S.settings); render(); toast('Fees saved. Apps and shops see the new prices now.');
+        } catch (err) { await loadSettings().catch(() => {}); form.err = friendly(err); render(); }
+      } };
+    render();
+  }
+  if (f === 'drop') {
+    const d = S.dropForm, lat = parseFloat(d.lat), lng = parseFloat(d.lng);
+    d.err = '';
+    if (d.name.trim().length < 3) { d.err = 'Give the location a name buyers will recognise, e.g. KK10 – Kolej Kediaman Kesepuluh (Tun Ahmad Zaidi).'; render(); return; }
+    if (Number.isNaN(lat) || Number.isNaN(lng)) { d.err = 'Enter both latitude and longitude, e.g. 3.1209 and 101.6538.'; render(); return; }
+    try {
+      await call(sb.rpc('admin_save_drop_point', { p_id: d.id, p_type: d.type, p_name: d.name, p_lat: lat, p_lng: lng, p_active: d.active }));
+      const added = !d.id, name = d.name.trim();
+      S.dropForm = blankDrop(); document.activeElement?.blur();
+      await loadDrops(); await loadDists(); render();
+      toast(added ? `${name} added. Check its distances below.` : `${name} saved`);
+    } catch (err) { d.err = friendly(err); render(); }
+  }
+  if (f === 'shopLocation') {
+    const l = S.locForm, lat = parseFloat(l.lat), lng = parseFloat(l.lng);
+    l.err = '';
+    if (Number.isNaN(lat) || Number.isNaN(lng)) { l.err = 'Enter both latitude and longitude, e.g. 3.1209 and 101.6538.'; render(); return; }
+    try {
+      await call(sb.rpc('admin_set_vendor_location', { p_vendor: S.shopId, p_lat: lat, p_lng: lng }));
+      await loadVendors(); render(); toast('Map location saved.');
+    } catch (err) { l.err = friendly(err); render(); }
+  }
+  if (f === 'rejectApp') {
+    const id = S.sheet.id, reason = document.getElementById('f-app-reason').value.trim();
+    if (reason.length < 3) { toast('Give the applicant a reason. They will see it.', true); return; }
+    act(async () => {
+      await call(sb.rpc('admin_review_vendor_application', { p_application: id, p_approve: false, p_reason: reason }));
+      S.sheet = null; await loadApplications(); render();
+    }, 'Application rejected. The applicant will see your reason.');
+  }
+  if (f === 'refund') {
+    const id = S.sheet.id, reason = document.getElementById('f-reason').value.trim();
+    if (reason.length < 3) { toast('Give a reason for the refund. It goes in the audit log.', true); return; }
+    act(async () => {
+      const res = await call(sb.rpc('refund_request', { p_order: id, p_kind: 'full', p_items: [], p_reason: reason }));
+      await Promise.all([loadOrders(), loadHelp()]);
+      if (S.extra[id]) S.extra[id] = await call(sb.from('admin_orders').select('*').eq('id', id).single());
+      S.sheet.detail = await loadOrderDetail(id); render();
+      toast(res.status === 'done' ? `Refunded in full. The shop and runner are told straight away; send the money back by ${refundDue()}.`
+                                  : `${fmt(res.buyer_amount)} is over your ${fmt(capRm())} limit, so a partner approves it first. You’ll see it in the Help tab.`);
+    });
+  }
+  if (f === 'refundReport') {
+    const s = S.sheet, d = s.detail, reason = document.getElementById('f-refund-reason').value.trim();
+    if (reason.length < 3) { toast('Give a reason for the refund. It goes in the audit log.', true); return; }
+    const items = s.refundKind === 'items' ? d.lines.map(l => ({ order_item_id: l.id, qty: Number(s.qty[l.id]) || 0 })).filter(x => x.qty > 0) : [];
+    if (s.refundKind === 'items' && !items.length) { toast('Choose how many of each item to refund.', true); return; }
+    act(async () => {
+      const res = await call(sb.rpc('refund_request', { p_order: d.r.order_id, p_kind: s.refundKind, p_items: items, p_reason: reason }));
+      s.qty = {}; await Promise.all([loadHelp(), loadOrders()]); s.detail = await loadReportDetail(s.id); render();
+      toast(res.status === 'done' ? `Refunded ${fmt(res.buyer_amount)}. The buyer is told; send it back by ${refundDue()}.`
+                                  : `${fmt(res.buyer_amount)} is over your ${fmt(capRm())} limit, so a partner approves it first.`);
+    });
+  }
+  if (f === 'helpReply') {
+    const s = S.sheet, el = document.getElementById('f-help-msg'), body = el.value.trim();
+    if (!body) return;
+    act(async () => {
+      await call(sb.rpc('chat_send', { p_order: s.detail.r.order_id, p_body: body, p_kind: 'help' }));
+      el.value = ''; s.detail = await loadReportDetail(s.id); render(); document.getElementById('f-help-msg')?.focus();
+    });
+  }
+  if (f === 'resolve') {
+    const s = S.sheet, outcome = document.getElementById('f-outcome').value.trim();
+    if (outcome.length < 3) { toast('Say how it was sorted out. The buyer sees this.', true); return; }
+    act(async () => {
+      await call(sb.rpc('report_resolve', { p_report: s.id, p_outcome: outcome }));
+      await loadHelp(); s.detail = await loadReportDetail(s.id); render();
+    }, 'Report resolved. The help chat is closed.');
+  }
+  if (f === 'decline') {
+    const id = S.sheet.id, note = document.getElementById('f-decline').value.trim();
+    if (note.length < 3) { toast('Give a reason. Customer service and the buyer see it.', true); return; }
+    act(async () => { await call(sb.rpc('refund_decide', { p_refund: id, p_approve: false, p_note: note })); S.sheet = null; await loadHelp(); render(); }, 'Refund declined.');
+  }
+  if (f === 'cap') {
+    const cap = Number(document.getElementById('f-cap').value);
+    if (!Number.isFinite(cap) || cap < 0 || cap > 1000) { toast('The limit must be between RM0.00 and RM1000.00.', true); return; }
+    act(async () => { await call(sb.rpc('admin_update_refund_cap', { p_cap: cap })); await Promise.all([loadSettings(), loadFeeLog()]); render(); },
+        `Customer service can now refund up to ${fmt(cap)} alone.`);
+  }
+});
+
+/* ---------- Start ---------- */
+(async () => {
+  // Coming back from Google: the session is read from the address by getSession(); an error comes as
+  // ?error_description=… or #error_description=…. Either way, tidy the address afterwards.
+  const back = new URLSearchParams(location.search + '&' + location.hash.slice(1));
+  const oauthErr = back.get('error_description');
+  const { data: { session } } = await sb.auth.getSession();
+  if (oauthErr || back.has('code') || location.hash.includes('access_token')) {
+    history.replaceState(null, '', location.pathname + (IS_LOCAL ? '?local' : ''));
+  }
+  if (oauthErr && !session) S.auth.err = 'Google sign-in didn’t finish: ' + oauthErr.replace(/\+/g, ' ');
+  if (session) { sb.realtime.setAuth(session.access_token); await boot(); }
+  else { S.loading = false; render(); }
+})();
+</script>
+</body>
+</html>

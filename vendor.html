@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UMakan Vendor</title>
+<link rel="icon" href="logo-mark.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: sticky shop header, tab bar, then the tab's content. Orders show as three columns
+   (New / Preparing / Ready) on a tablet or laptop, and stack on a phone. */
+:root{
+  --bg:#EEF0F3; --app:#FFFFFF; --ink:#111111; --muted:#5E6470; --faint:#8A909B; --line:#E6E8EC; --chip:#F2F3F5;
+  --navy:#012466; --navy-2:#0B3A8F; --sun:#FBB701; --sun-soft:#FFF3CC;
+  --ok:#0E7A3E; --ok-soft:#E3F4EA; --warn:#B4520A; --warn-soft:#FDEBDD; --bad:#B42318; --bad-soft:#FDE7E5;
+  --font:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.15}
+h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:17px;font-weight:800}
+p{margin:0}
+.muted{color:var(--muted)} .faint{color:var(--faint)} .small{font-size:13px} .num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:10px;background:var(--ink);color:#fff;font-weight:700;padding:0 16px}
+.btn.navy{background:var(--navy)} .btn.ghost{background:var(--chip);color:var(--ink)} .btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn.block{width:100%;min-height:52px;font-size:16px}
+.link{background:none;border:0;padding:0;color:var(--navy-2);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+
+.top{position:sticky;top:0;z-index:20;background:var(--app);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:68px;flex-wrap:wrap;padding-block:8px}
+.top img{height:36px}
+.shop{flex:1;min-width:160px}
+.shop .k{font-size:12px;color:var(--muted);font-weight:600}
+.shop h1{font-size:19px}
+.shop select{border:0;background:none;font-weight:800;font-size:19px;padding:0;max-width:100%}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.live::before{content:"";width:9px;height:9px;border-radius:99px;background:var(--faint)}
+.live.on{color:var(--ok)} .live.on::before{background:var(--ok)}
+.live.off{color:var(--bad)} .live.off::before{background:var(--bad)}
+.row{display:flex;align-items:center;gap:10px}
+.switch{width:52px;height:32px;border-radius:999px;border:0;background:#C7CBD3;position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:999px;background:#fff;transition:left .15s}
+.switch[aria-checked="true"]{background:var(--ok)}
+.switch[aria-checked="true"]::after{left:23px}
+
+.tabs{display:flex;gap:8px;padding:12px 0;overflow-x:auto}
+.chip{flex:none;border:0;background:var(--app);border-radius:999px;padding:0 16px;min-height:40px;font-weight:600;font-size:14px;box-shadow:0 0 0 1px var(--line) inset}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;box-shadow:none}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:99px;background:var(--sun);color:var(--ink);font-size:12px;font-weight:800;padding:0 6px;margin-left:4px}
+
+main{padding-bottom:60px}
+.banner{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:600;font-size:14px}
+.banner.warn{background:var(--warn-soft);color:var(--warn)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:12px}
+.col h2{display:flex;align-items:center;gap:8px}
+.count{font-size:13px;font-weight:700;color:var(--muted);background:var(--app);border-radius:99px;padding:2px 9px;box-shadow:0 0 0 1px var(--line) inset}
+.empty{color:var(--faint);font-size:14px;padding:18px 4px}
+.ticket{background:var(--app);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.ticket.new{border:2px solid var(--sun);background:#FFFCF2}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.lines li{font-weight:600}
+.note{background:var(--chip);border-radius:8px;padding:6px 10px;font-size:14px}
+.actions{display:flex;gap:8px}
+.actions .btn{flex:1}
+.timer{font-weight:800;color:var(--warn)}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:999px;background:currentColor}
+.p-paid{background:var(--sun-soft);color:#6B4E00}.p-preparing{background:#E6EEFF;color:var(--navy-2)}.p-ready{background:#EDE6FF;color:#5B2BB5}
+.p-picked_up{background:#E6EEFF;color:var(--navy)}.p-delivered{background:var(--ok-soft);color:var(--ok)}.p-refunded{background:var(--bad-soft);color:var(--bad)}
+.earlier{margin-top:24px;background:var(--app);border:1px solid var(--line);border-radius:14px}
+.earlier .li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.earlier .li:first-of-type{border-top:0}
+.earlier .desc{flex:1;min-width:0}
+@media (max-width:640px){.earlier .li{flex-wrap:wrap}.earlier .desc{flex-basis:100%;order:3}}
+
+.panel{background:var(--app);border:1px solid var(--line);border-radius:14px}
+.sect{display:flex;align-items:baseline;justify-content:space-between;padding:16px 16px 6px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 120px 150px 52px 44px;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
+@media (max-width:640px){.item{grid-template-columns:minmax(0,1fr) 110px;}.item .listed{grid-column:1}.item .switch{justify-self:end}}
+.input{display:flex;align-items:center;background:var(--chip);border-radius:10px;min-height:44px;padding:0 12px;gap:6px;border:2px solid transparent}
+.input:focus-within{border-color:var(--ink);background:#fff}
+.input input,.input select{border:0;background:transparent;outline:none;flex:1;min-width:0;font-size:15px;padding:8px 0}
+.iconbtn{width:44px;height:44px;border-radius:999px;border:0;background:var(--chip);display:grid;place-items:center;font-size:20px;font-weight:700}
+.iconbtn.del{color:var(--bad)}
+.addform{display:grid;grid-template-columns:minmax(0,1fr) 140px 140px auto;gap:10px;align-items:end;padding:16px;border-top:1px solid var(--line)}
+@media (max-width:640px){.addform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addform .field:first-child,.addform .btn{grid-column:1/-1}}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:600;font-size:14px}
+.err{color:var(--bad);font-size:13.5px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--app);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.kpi .v{font-size:24px;font-weight:800}
+.kpi .k{font-size:13px;color:var(--muted)}
+.st{color:var(--sun);letter-spacing:1px;white-space:nowrap}.st .off{color:#D3D6DC}
+.review{padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+
+.auth.wide{max-width:560px}
+.divider{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:13px;font-weight:600}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.step{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--navy-2)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.check input{width:20px;height:20px;margin-top:1px;flex:none}
+.readonly{background:var(--line);color:var(--muted)}
+.notice{border-radius:12px;padding:12px 14px;font-size:14px}
+.notice.bad{background:var(--bad-soft);color:var(--bad)} .notice.info{background:var(--sun-soft);color:#6B4E00}
+.auth{max-width:420px;margin:40px auto;background:var(--app);border-radius:24px;padding:28px 22px;display:flex;flex-direction:column;gap:18px;box-shadow:0 20px 60px rgba(1,36,102,.12)}
+.auth .logo{width:150px;align-self:center}
+a.btn{text-decoration:none}
+.home svg{width:18px;height:18px;flex:none}
+.auth .home{align-self:flex-start;margin-bottom:-8px}
+@media (max-width:640px){.top .home{padding:0 13px}.top .home span{display:none}}
+.otp{letter-spacing:.5em;font-size:22px !important;font-weight:700}
+.sample{font-size:11.5px;font-weight:700;color:var(--muted);background:var(--chip);border-radius:6px;padding:2px 6px}
+.center{display:flex;flex-direction:column;align-items:center;gap:12px;padding:60px 16px;text-align:center}
+.spinner{width:40px;height:40px;border-radius:999px;border:4px solid var(--line);border-top-color:var(--navy);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:min(520px,calc(100% - 32px));background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;font-weight:600;font-size:14px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast.bad{background:var(--bad)}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:grid;place-items:center;padding:16px}
+.sheet{background:#fff;width:100%;max-width:440px;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.radio-list{display:flex;flex-direction:column;gap:6px}
+.radio-list label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--chip);font-weight:600}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast-root" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+/* UMakan vendor console, connected to the Supabase backend.
+   Reads: my_account(), vendors, platform_settings, vendor_orders, order_lines, menu_items, vendor_reviews.
+   Changes: vendor_accept / vendor_reject / vendor_mark_ready / vendor_set_open, and menu_items directly.
+   Live: the private channel vendor:<id> tells us when to reload; 'new_order' plays the alert. */
+
+const CFG = window.UMAKAN_CONFIG;
+// Own storage key, so signing in to the admin page in the same browser doesn't sign out here.
+const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { storageKey: 'umakan-vendor-auth' } });
+const IS_LOCAL = /127\.0\.0\.1|localhost/.test(CFG.supabaseUrl);
+const REJECT_REASONS = ['Item sold out', 'Too busy right now', 'Closing soon'];
+const CATEGORIES = ['Nasi Campur', 'Nasi Kandar', 'Western Food', 'Mamak', 'Malay Food', 'Chinese Food', 'Indian Food',
+                    'Thai Food', 'Cafe & Coffee', 'Bakery & Desserts', 'Drinks'];
+// SSM numbers: 12 digits since 2019 (202301012345), or the older 001234567-X style.
+const normSsm = s => { s = String(s).toUpperCase().replace(/\s/g, ''); return /^\d{12}\(/.test(s) ? s.slice(0, 12) : s; };
+const SSM_RE = /^(\d{12}|[A-Z]{0,3}\d{5,9}-[A-Z])$/;
+
+const S = {
+  loading: true,
+  auth: { mode: new URLSearchParams(location.search).has('register') ? 'register' : 'login',   // vendor.html?register opens the registration form
+          step: 'phone', phone: '', code: '', norm: '', err: '', busy: false },
+  apply: { business: '', display: '', ssm: '', owner: '', location: '', category: '', other: '', agree: false, err: '', busy: false },
+  account: null, vendorId: null, vendor: null,
+  settings: { vendor_rate: 0.1, buyer_rate: 0, vendor_accept_seconds: 180 },
+  orders: [], lines: {}, menu: [], reviews: [],
+  tab: 'orders', live: 'connecting', sound: true, unseen: 0,
+  newItem: { name: '', price: '', section: 'food', err: '' },
+  sheet: null,
+};
+
+/* ---------- Helpers ---------- */
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => 'RM' + Number(n || 0).toFixed(2);
+const r2 = n => Math.round(n * 100) / 100;
+const hhmm = t => t ? new Date(t).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' }) : '';
+const when = t => Date.now() - new Date(t) < 864e5 ? hhmm(t) : new Date(t).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
+const orderNo = o => 'UM-' + o.order_no;
+function normPhone(raw) {
+  let d = String(raw).replace(/\D/g, '');
+  if (d.startsWith('60')) d = d.slice(2);
+  if (d.startsWith('0')) d = d.slice(1);
+  return /^1\d{8,9}$/.test(d) ? d : null;
+}
+const fmtPhone = p => '+60 ' + p.slice(0, 2) + '-' + p.slice(2, p.length - 4) + ' ' + p.slice(-4);
+const starTxt = n => { n = Math.round(n); return `<span class="st" role="img" aria-label="${n} out of 5 stars">${'★'.repeat(n)}<span class="off">${'★'.repeat(5 - n)}</span></span>`; };
+const STATUS = { paid: 'New', preparing: 'Preparing', ready: 'Ready for pickup', picked_up: 'On the way', delivered: 'Delivered', refunded: 'Refunded' };
+const pill = st => `<span class="pill p-${st}">${STATUS[st] || st}</span>`;
+// For each item: what the shop receives (its price less UMakan's charge) and what buyers pay.
+const receives = price => r2(price * (1 - Number(S.settings.vendor_rate)));
+const buyerPays = price => r2(price * (1 + Number(S.settings.buyer_rate)));
+function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+
+async function call(promise) {
+  const { data, error } = await promise;
+  if (error) throw error;
+  return data;
+}
+function friendly(e) {
+  if (!e) return 'Something went wrong.';
+  if (e.code === '23505') return 'You already have an item with that name.';
+  if (e.code === '23514') return 'Check the name (2 to 40 characters) and price (RM0.50 to RM200.00).';
+  if (e.code === '42501') return 'You don’t have permission to do that.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(e.message || '')) return 'Can’t reach UMakan. Check your internet connection.';
+  return e.message || 'Something went wrong.';
+}
+// Toasts live outside #app so showing or hiding one never redraws the page under a tap.
+const toastRoot = document.getElementById('toast-root');
+function toast(msg, bad = false) {
+  toastRoot.innerHTML = `<div class="toast ${bad ? 'bad' : ''}" role="status">${esc(msg)}</div>`;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { toastRoot.innerHTML = ''; }, 3200);
+}
+async function act(fn, okMsg) {
+  try { await fn(); if (okMsg) toast(okMsg); }
+  catch (e) { toast(friendly(e), true); }
+}
+
+/* ---------- Sound alert for new orders ---------- */
+let actx;
+function unlockAudio() { try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }
+document.addEventListener('click', unlockAudio);
+function beep() {
+  if (!S.sound || !actx) return;
+  [0, 0.35, 0.7].forEach(t => {
+    const o = actx.createOscillator(), g = actx.createGain(), at = actx.currentTime + t;
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.4, at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
+    o.connect(g).connect(actx.destination); o.start(at); o.stop(at + 0.3);
+  });
+}
+function updateTitle() { document.title = (S.unseen ? `(${S.unseen}) New order · ` : '') + 'UMakan Vendor'; }
+window.addEventListener('focus', () => { if (S.tab === 'orders') { S.unseen = 0; updateTitle(); } });
+
+/* ---------- Loading data ---------- */
+async function loadVendor() {
+  S.vendor = await call(sb.from('vendors').select('id,name,place,is_open,is_active,rating_sum,rating_count').eq('id', S.vendorId).single());
+}
+async function loadOrders() {
+  const since = startOfToday().toISOString();
+  const rows = await call(sb.from('vendor_orders').select('*').eq('vendor_id', S.vendorId)
+    .or(`paid_at.gte."${since}",status.in.(paid,preparing,ready,picked_up)`)
+    .order('paid_at', { ascending: false }));
+  const lines = {};
+  if (rows.length) {
+    const ls = await call(sb.from('order_lines').select('order_id,name,section,qty,unit_vendor_price').in('order_id', rows.map(o => o.id)));
+    ls.forEach(l => (lines[l.order_id] ||= []).push(l));
+  }
+  // A new order the buyer cancelled before we accepted it: tell the shop.
+  const wasNew = new Set((S.orders || []).filter(o => o.status === 'paid').map(o => o.id));
+  rows.filter(o => wasNew.has(o.id) && o.status === 'refunded' && o.cancel_reason === 'buyer_cancelled')
+    .forEach(o => toast(`#${orderNo(o)} was cancelled by the buyer. You don’t need to make it.`));
+  S.orders = rows; S.lines = lines;
+}
+async function loadMenu() {
+  S.menu = await call(sb.from('menu_items').select('id,name,section,price,is_available,sort_order')
+    .eq('vendor_id', S.vendorId).is('deleted_at', null).order('section').order('sort_order').order('name'));
+}
+async function loadReviews() {
+  S.reviews = await call(sb.from('vendor_reviews').select('order_no,stars,note,created_at')
+    .eq('vendor_id', S.vendorId).order('created_at', { ascending: false }).limit(50));
+}
+let reloadTimer;
+function reloadOrdersSoon() {
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(async () => { try { await loadOrders(); render(); } catch (e) { toast(friendly(e), true); } }, 150);
+}
+
+/* ---------- Live channel ---------- */
+let chan = null;
+function subscribe() {
+  if (chan) sb.removeChannel(chan);
+  S.live = 'connecting';
+  chan = sb.channel('vendor:' + S.vendorId, { config: { private: true } })
+    .on('broadcast', { event: '*' }, m => {
+      if (m.event === 'new_order') {
+        S.unseen++; updateTitle(); beep();
+        toast(`New order #UM-${m.payload.order_no}. Accept it within ${Math.round(S.settings.vendor_accept_seconds / 60)} minutes.`);
+      }
+      reloadOrdersSoon();
+    })
+    .subscribe(status => {
+      S.live = status === 'SUBSCRIBED' ? 'on' : ['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status) ? 'off' : 'connecting';
+      if (status === 'SUBSCRIBED') reloadOrdersSoon();   // catch anything missed while reconnecting
+      render();
+    });
+}
+// Safety net: refresh every minute even if a live message was missed.
+setInterval(() => { if (S.vendorId && !document.hidden) reloadOrdersSoon(); }, 60000);
+
+// When UMakan changes its fees, show the new "you receive / buyers pay" amounts straight away.
+let announcements = null;
+async function loadSettings() {
+  S.settings = await call(sb.from('platform_settings').select('vendor_rate,buyer_rate,vendor_accept_seconds').single());
+}
+function watchAnnouncements() {
+  if (announcements) return;
+  announcements = sb.channel('announcements')
+    .on('broadcast', { event: 'settings_updated' }, async () => {
+      try { await loadSettings(); render(); } catch {}
+    })
+    .subscribe();
+}
+
+/* ---------- Sign in / start ---------- */
+async function boot() {
+  S.loading = true; render();
+  try {
+    S.account = await call(sb.rpc('my_account'));
+    await loadSettings();
+    watchAnnouncements();
+    const vs = S.account.vendors || [];
+    if (vs.length) {
+      let saved = null; try { saved = localStorage.getItem('umakan.vendor'); } catch {}
+      await selectVendor((vs.find(v => v.vendor_id === saved) || vs[0]).vendor_id);
+    }
+  } catch (e) { toast(friendly(e), true); }
+  S.loading = false; render();
+}
+async function selectVendor(id) {
+  S.vendorId = id; S.tab = 'orders'; S.reviews = [];
+  try { localStorage.setItem('umakan.vendor', id); } catch {}
+  await Promise.all([loadVendor(), loadOrders(), loadMenu()]);
+  subscribe();
+}
+// While an application is waiting, check for approval; once a shop appears, open it.
+async function refreshAccount() {
+  S.account = await call(sb.rpc('my_account'));
+  if ((S.account.vendors || []).length) await boot();
+}
+setInterval(() => {
+  if (S.account && !S.vendor && S.account.vendor_application?.status === 'pending' && !document.hidden)
+    refreshAccount().then(render).catch(() => {});
+}, 30000);
+
+function teardown() {
+  if (chan) { sb.removeChannel(chan); chan = null; }
+  if (announcements) { sb.removeChannel(announcements); announcements = null; }
+  Object.assign(S, { account: null, vendorId: null, vendor: null, orders: [], lines: {}, menu: [], reviews: [], unseen: 0, sheet: null,
+                     auth: { mode: 'login', step: 'phone', phone: '', code: '', norm: '', err: '', busy: false },
+                     apply: { business: '', display: '', ssm: '', owner: '', location: '', category: '', other: '', agree: false, err: '', busy: false } });
+  updateTitle();
+}
+sb.auth.onAuthStateChange((event, session) => {
+  if (session) sb.realtime.setAuth(session.access_token);   // keep the live channel's login fresh
+});
+
+/* ---------- Views ---------- */
+// Back to the main UMakan page. In the console it opens a new tab, so the orders screen stays live.
+const homeLink = (newTab) => `<a class="btn ghost home" href="./" ${newTab ? 'target="_blank" rel="noopener" aria-label="Home, opens in a new tab"' : ''}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/></svg><span>Home</span></a>`;
+function authView() {
+  const a = S.auth;
+  const reg = a.mode === 'register';
+  const demo = IS_LOCAL ? `<p class="small"><span class="sample">Local test</span> ${reg ? '+60 13-333 3333' : '+60 11-222 3333'}, code <b class="num">246810</b></p>` : '';
+  if (a.step === 'phone') return `
+  <form class="auth" data-form="phone" novalidate>
+    ${homeLink()}
+    <img class="logo" src="logo-full.webp" alt="UMakan">
+    ${reg
+      ? `<div style="text-align:center"><p class="step">Step 1 of 2</p><h1>Register your shop</h1>
+           <p class="muted">First, verify the mobile number you’ll use to sign in to the vendor console.</p></div>`
+      : `<div style="text-align:center"><h1>Vendor sign in</h1><p class="muted">Use the mobile number registered for your shop.</p></div>`}
+    <div class="field"><label for="f-phone">Mobile number</label>
+      <div class="input"><b>+60</b><input id="f-phone" inputmode="tel" autocomplete="tel-national" placeholder="12-345 6789" value="${esc(a.phone)}"></div>
+      ${a.err ? `<p class="err" role="alert">${esc(a.err)}</p>` : `<p class="small faint">We’ll send a 6-digit code by SMS.</p>`}
+    </div>
+    ${demo}
+    <button class="btn block navy" type="submit" ${a.busy ? 'disabled' : ''}>${a.busy ? 'Sending…' : 'Continue'}</button>
+    ${reg
+      ? `<button class="link" type="button" data-act="authMode" data-v="login">Already registered? Sign in</button>`
+      : `<p class="divider">New to UMakan?</p>
+         <button class="btn ghost block" type="button" data-act="authMode" data-v="register">Register your shop</button>`}
+  </form>`;
+  return `
+  <form class="auth" data-form="otp" novalidate>
+    ${homeLink()}
+    <img class="logo" src="logo-full.webp" alt="UMakan">
+    <div>${reg ? '<p class="step">Step 1 of 2</p>' : ''}<h1>Enter the 6-digit code</h1><p class="muted">Sent by SMS to <b class="num">${fmtPhone(a.norm)}</b></p></div>
+    <div class="field"><label for="f-otp">Code</label>
+      <div class="input"><input id="f-otp" class="otp num" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${esc(a.code)}"></div>
+      ${a.err ? `<p class="err" role="alert">${esc(a.err)}</p>` : ''}
+    </div>
+    ${demo}
+    <button class="btn block navy" type="submit" ${a.busy ? 'disabled' : ''}>${a.busy ? 'Checking…' : 'Sign in'}</button>
+    <button class="link" type="button" data-act="authBack">Use a different number</button>
+  </form>`;
+}
+
+// Signed in but no shop yet: the application form, or the status of the last application.
+function applyView() {
+  const app = S.account.vendor_application, f = S.apply;
+  const phone = S.account.phone ? fmtPhone(S.account.phone.replace(/^60/, '')) : '';
+  if (app?.status === 'pending') return `
+  <div class="auth wide">
+    ${homeLink()}
+    <img class="logo" src="logo-full.webp" alt="UMakan">
+    <div><p class="step">Application received</p><h1>${esc(app.shop_name || app.business_name)}</h1>
+      ${app.shop_name && app.shop_name !== app.business_name ? `<p class="small muted">Registered as ${esc(app.business_name)}</p>` : ''}</div>
+    <p class="notice info">UMakan ops are checking your details and SSM registration. This usually takes up to 2 working days. We’ll contact you on <b class="num">${esc(phone)}</b> if we need anything.</p>
+    <p class="muted small">Once approved, sign in here with the same number to set up your menu. Your shop goes live on UMakan after ops set its map location.</p>
+    <button class="btn ghost block" data-act="recheck">Check again</button>
+    <button class="link" data-act="signout">Sign out</button>
+  </div>`;
+  const cat = CATEGORIES.includes(f.category) || !f.category ? f.category : 'Other';
+  return `
+  <form class="auth wide" data-form="apply" novalidate>
+    ${homeLink()}
+    <img class="logo" src="logo-full.webp" alt="UMakan">
+    <div><p class="step">Step 2 of 2</p><h1>Tell us about your shop</h1>
+      <p class="muted">UMakan ops check these details before your shop goes on the app.</p></div>
+    ${app?.status === 'rejected' ? `<p class="notice bad"><b>Your last application wasn’t approved.</b> Reason: ${esc(app.reject_reason)}. Fix the details below and apply again.</p>` : ''}
+    <div class="field"><label for="f-ap-business">Registered business name</label>
+      <div class="input"><input id="f-ap-business" maxlength="60" autocomplete="organization" placeholder="As on your SSM certificate, e.g. Rohayah Enterprise" value="${esc(f.business)}"></div></div>
+    <div class="field"><label for="f-ap-display">Name displayed on UMakan</label>
+      <div class="input"><input id="f-ap-display" maxlength="60" placeholder="e.g. Kak Yah Nasi Campur" value="${esc(f.display)}" aria-describedby="ap-display-note"></div>
+      <p id="ap-display-note" class="small faint">The shop name buyers see in the app. It can be different from your registered business name.</p></div>
+    <div class="field"><label for="f-ap-ssm">SSM registration number</label>
+      <div class="input"><input id="f-ap-ssm" maxlength="30" placeholder="e.g. 202301012345" value="${esc(f.ssm)}"></div>
+      <p class="small faint">The 12-digit number on your SSM certificate. Older numbers like 001234567-X also work.</p></div>
+    <div class="field"><label for="f-ap-owner">Owner’s full name</label>
+      <div class="input"><input id="f-ap-owner" maxlength="80" autocomplete="name" placeholder="As in IC" value="${esc(f.owner)}"></div></div>
+    <div class="field"><label for="f-ap-phone">Mobile number for signing in</label>
+      <div class="input readonly"><input id="f-ap-phone" value="${esc(phone)}" readonly aria-describedby="ap-phone-note"></div>
+      <p id="ap-phone-note" class="small faint">Verified in step 1. You’ll use this number to sign in to the vendor console.</p></div>
+    <div class="field"><label for="f-ap-location">Shop location on campus</label>
+      <div class="input"><input id="f-ap-location" maxlength="80" placeholder="e.g. Food Court, Main Library, Block A" value="${esc(f.location)}"></div></div>
+    <div class="field"><label for="f-ap-category">Type of food</label>
+      <div class="input"><select id="f-ap-category"><option value="" ${cat ? '' : 'selected'} disabled>Choose one</option>
+        ${[...CATEGORIES, 'Other'].map(c => `<option ${cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div></div>
+    ${cat === 'Other' ? `<div class="field"><label for="f-ap-other">Describe it</label>
+      <div class="input"><input id="f-ap-other" maxlength="30" placeholder="e.g. Korean Food" value="${esc(f.other)}"></div></div>` : ''}
+    <label class="check"><input type="checkbox" id="f-ap-agree" ${f.agree ? 'checked' : ''}>
+      <span>I confirm these details are correct and I’m allowed to register this business on UMakan.</span></label>
+    ${f.err ? `<p class="err" role="alert">${esc(f.err)}</p>` : ''}
+    <button class="btn block navy" type="submit" ${f.busy ? 'disabled' : ''}>${f.busy ? 'Sending…' : 'Submit application'}</button>
+    <button class="link" type="button" data-act="signout">Sign out</button>
+  </form>`;
+}
+
+function headerView() {
+  const v = S.vendor, vs = S.account.vendors;
+  const liveTxt = { on: 'Live', off: 'Offline, retrying', connecting: 'Connecting…' }[S.live];
+  return `
+  <header class="top"><div class="wrap">
+    <img src="logo-mark.webp" alt="UMakan">
+    <div class="shop"><p class="k">Vendor console · ${esc(v.place)}</p>
+      ${vs.length > 1
+        ? `<select id="f-vendor" aria-label="Shop">${vs.map(x => `<option value="${x.vendor_id}" ${x.vendor_id === S.vendorId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`
+        : `<h1>${esc(v.name)}</h1>`}
+    </div>
+    <span class="live ${S.live}" role="status">${liveTxt}</span>
+    <div class="row"><span class="small muted">${v.is_open ? 'Open' : 'Paused'}</span>
+      <button class="switch" role="switch" aria-checked="${v.is_open}" aria-label="Accepting orders" data-act="toggleOpen"></button></div>
+    <button class="btn ghost" data-act="toggleSound" aria-pressed="${S.sound}">${S.sound ? 'Sound on' : 'Sound off'}</button>
+    ${homeLink(true)}
+    <button class="link" data-act="signout">Sign out</button>
+  </div></header>`;
+}
+
+function tabsView() {
+  const fresh = S.orders.filter(o => o.status === 'paid').length;
+  const avg = S.vendor.rating_count ? (S.vendor.rating_sum / S.vendor.rating_count).toFixed(1) : '–';
+  const tabs = [['orders', 'Orders' + (fresh ? `<span class="badge num">${fresh}</span>` : '')], ['menu', 'Menu'], ['today', 'Today'], ['ratings', `Ratings ★${avg}`]];
+  return `<nav class="tabs" aria-label="Sections">${tabs.map(([k, l]) => `<button class="chip" data-act="tab" data-v="${k}" aria-pressed="${S.tab === k}">${l}</button>`).join('')}</nav>`;
+}
+
+function ticket(o) {
+  const lines = (S.lines[o.id] || []).map(l => `<li>${l.qty} × ${esc(l.name)}</li>`).join('');
+  const deadline = new Date(o.paid_at).getTime() + S.settings.vendor_accept_seconds * 1000;
+  let foot = '';
+  if (o.status === 'paid') foot = `
+    <p class="small">Accept within <span class="timer num" data-deadline="${deadline}"></span></p>
+    <div class="actions"><button class="btn danger" data-act="reject" data-v="${o.id}">Reject</button><button class="btn" data-act="accept" data-v="${o.id}">Accept</button></div>`;
+  else if (o.status === 'preparing') foot = `
+    <p class="small muted">${o.runner_name ? `Runner ${esc(o.runner_name)} is on the way` : 'Finding a runner…'}</p>
+    <div class="actions"><button class="btn navy" data-act="ready" data-v="${o.id}">Sealed and labelled · Mark ready</button></div>`;
+  else if (o.status === 'ready') foot = `
+    <p class="small">${o.runner_name ? `Waiting for runner <b>${esc(o.runner_name)}</b>` : 'Waiting for a runner to take it'}. Bag labelled <b>#${orderNo(o)}</b>.</p>`;
+  return `
+  <article class="ticket ${o.status === 'paid' ? 'new' : ''}">
+    <div class="trow"><h3>#${orderNo(o)}</h3><span class="small muted num">${hhmm(o.paid_at)}</span></div>
+    <p class="small muted">${esc(o.buyer_name)} · ${esc(o.drop_point_name)}</p>
+    <ul class="lines">${lines}</ul>
+    ${o.note ? `<p class="note">“${esc(o.note)}”</p>` : ''}
+    <div class="trow small num"><span class="muted">Sales ${fmt(o.sales)}</span><span>You receive <b>${fmt(o.vendor_payout)}</b></span></div>
+    ${foot}
+  </article>`;
+}
+
+// A newly approved shop isn't shown to buyers until UMakan ops put it live.
+const notLiveBanner = () => S.vendor.is_active ? '' :
+  `<p class="banner warn">Your shop isn’t on UMakan yet. Add your menu now. UMakan ops will set your map location and put your shop live, then you can switch to Open.</p>`;
+
+function ordersView() {
+  const by = st => S.orders.filter(o => o.status === st);
+  const col = (title, list, empty) => `<section class="col"><h2>${title} <span class="count num">${list.length}</span></h2>
+    ${list.length ? list.map(ticket).join('') : `<p class="empty">${empty}</p>`}</section>`;
+  const done = S.orders.filter(o => ['picked_up', 'delivered', 'refunded'].includes(o.status));
+  return `
+  ${notLiveBanner()}
+  ${S.vendor.is_active && !S.vendor.is_open ? `<p class="banner warn">Your shop is paused. Buyers can’t order until you switch it back to Open.</p>` : ''}
+  <div class="cols">
+    ${col('New', by('paid'), 'No new orders. You’ll hear an alert when one arrives.')}
+    ${col('Preparing', by('preparing'), 'Nothing being prepared.')}
+    ${col('Ready for pickup', by('ready'), 'Nothing waiting for pickup.')}
+  </div>
+  ${done.length ? `<section class="earlier"><div class="sect"><h2>Earlier today</h2></div>
+    ${done.map(o => `<div class="li"><b class="num">#${orderNo(o)}</b><span class="small muted desc">${esc(o.buyer_name)} · ${(S.lines[o.id] || []).map(l => l.qty + ' × ' + esc(l.name)).join(', ')}</span>
+      <span class="small num">${o.status === 'refunded' ? (o.cancel_reason === 'buyer_cancelled' ? 'Buyer cancelled' : '') : fmt(o.vendor_payout)}</span>${pill(o.status)}</div>`).join('')}</section>` : ''}`;
+}
+
+function menuView() {
+  const row = it => `
+  <div class="item">
+    <div class="input"><input id="f-name-${it.id}" data-field="name" data-id="${it.id}" maxlength="40" value="${esc(it.name)}" aria-label="Name of ${esc(it.name)}" style="font-weight:700"></div>
+    <label class="input"><span class="small muted">RM</span><input id="f-price-${it.id}" data-field="price" data-id="${it.id}" class="num" type="number" inputmode="decimal" min="0.50" max="200" step="0.10" value="${Number(it.price).toFixed(2)}" aria-label="Price of ${esc(it.name)}"></label>
+    <span class="small muted num listed">You receive ${fmt(receives(it.price))} · buyers pay ${fmt(buyerPays(it.price))}${it.is_available ? '' : ' · sold out'}</span>
+    <button class="switch" role="switch" aria-checked="${it.is_available}" aria-label="${esc(it.name)} available today" data-act="toggleItem" data-v="${it.id}"></button>
+    <button class="iconbtn del" data-act="removeItem" data-v="${it.id}" aria-label="Remove ${esc(it.name)}">×</button>
+  </div>`;
+  const sec = (t, arr) => `<div class="sect"><h2>${t}</h2><span class="small muted">${arr.length} item${arr.length === 1 ? '' : 's'}</span></div>
+    ${arr.map(row).join('') || '<p class="empty" style="padding:8px 16px 16px">No items yet.</p>'}`;
+  const n = S.newItem;
+  return `
+  ${notLiveBanner()}
+  <p class="small muted" style="margin-bottom:12px">Enter your own price. UMakan keeps ${Math.round(S.settings.vendor_rate * 100)}% of it and you receive the rest after each delivery; buyers see your price${Number(S.settings.buyer_rate) > 0 ? ` plus a ${Math.round(S.settings.buyer_rate * 100)}% buyer fee` : ` (UMakan adds its service fee to their order total, not to your prices)`}. Changes show to buyers straight away. Tap outside a box to save it.</p>
+  <div class="panel">
+    ${sec('Food', S.menu.filter(i => i.section === 'food'))}
+    ${sec('Drinks', S.menu.filter(i => i.section === 'drink'))}
+    <form class="addform" data-form="add" novalidate>
+      <div class="field"><label for="f-new-name">Add an item</label><div class="input"><input id="f-new-name" maxlength="40" placeholder="e.g. Nasi Lemak Ayam" value="${esc(n.name)}"></div></div>
+      <div class="field"><label for="f-new-price">Price</label><div class="input"><span class="small muted">RM</span><input id="f-new-price" class="num" type="number" inputmode="decimal" min="0.50" max="200" step="0.10" placeholder="0.00" value="${esc(n.price)}"></div></div>
+      <div class="field"><label for="f-new-section">Section</label><div class="input"><select id="f-new-section">${[['food', 'Food'], ['drink', 'Drinks']].map(([k, l]) => `<option value="${k}" ${n.section === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <button class="btn" type="submit">Add to menu</button>
+      ${n.err ? `<p class="err" role="alert" style="grid-column:1/-1">${esc(n.err)}</p>` : ''}
+    </form>
+  </div>`;
+}
+
+function todayView() {
+  const since = startOfToday();
+  const done = S.orders.filter(o => o.status === 'delivered' && new Date(o.delivered_at) >= since);
+  const refunded = S.orders.filter(o => o.status === 'refunded' && new Date(o.refunded_at) >= since);
+  const sum = k => done.reduce((a, o) => a + Number(o[k]), 0);
+  return `
+  <div class="kpis">
+    <div class="kpi"><span class="v num">${done.length}</span><span class="k">Delivered today</span></div>
+    <div class="kpi"><span class="v num">${fmt(sum('sales'))}</span><span class="k">Sales at your prices</span></div>
+    <div class="kpi"><span class="v num">−${fmt(sum('umakan_charge'))}</span><span class="k">UMakan ${Math.round(S.settings.vendor_rate * 100)}% charge</span></div>
+    <div class="kpi"><span class="v num">${fmt(sum('vendor_payout'))}</span><span class="k">Your payout</span></div>
+  </div>
+  <p class="small muted" style="margin-top:12px">${refunded.length ? `${refunded.length} order${refunded.length === 1 ? ' was' : 's were'} refunded today and ${refunded.length === 1 ? 'isn’t' : 'aren’t'} counted. ` : ''}Payouts go to your bank account weekly after UMakan checks them against the payment gateway.</p>`;
+}
+
+function ratingsView() {
+  const v = S.vendor, avg = v.rating_count ? v.rating_sum / v.rating_count : 0;
+  return `
+  <div class="panel">
+    <div class="sect" style="align-items:center;justify-content:flex-start;gap:14px;padding:18px 16px">
+      <span class="num" style="font-size:40px;font-weight:800;line-height:1">${v.rating_count ? avg.toFixed(1) : '–'}</span>
+      <div>${starTxt(avg)}<p class="small muted num">${v.rating_count ? `Average of ${v.rating_count} buyer rating${v.rating_count === 1 ? '' : 's'}` : 'No ratings yet'}</p></div>
+    </div>
+    ${S.reviews.map(r => `<div class="review"><div class="trow">${starTxt(r.stars)}<span class="small muted num">${when(r.created_at)}</span></div>
+      ${r.note ? `<p>${esc(r.note)}</p>` : '<p class="small muted">Rating only, no comment</p>'}<p class="small faint num">Order #UM-${r.order_no}</p></div>`).join('')}
+  </div>
+  <p class="small faint" style="margin-top:10px">Buyers rate the food after each delivered order. Reviews don’t show buyer names, and you don’t see what they said about the runner.</p>`;
+}
+
+function sheetView() {
+  const s = S.sheet;
+  if (!s) return '';
+  if (s.kind === 'reject') {
+    const o = S.orders.find(x => x.id === s.id);
+    return `<div class="sheet-bg" data-act="closeSheet"><form class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-form="reject" data-stop="1">
+      <h2 id="sh-t">Reject order #${o ? orderNo(o) : ''}?</h2>
+      <p class="muted small">The buyer is refunded in full automatically, within 3 working days. Too many rejections pause your shop.</p>
+      <div class="radio-list" role="radiogroup" aria-label="Reason">${REJECT_REASONS.map((r, i) => `<label><input type="radio" name="reason" value="${esc(r)}" ${i === 0 ? 'checked' : ''}> ${esc(r)}</label>`).join('')}</div>
+      <button class="btn danger block" type="submit">Reject and refund</button>
+      <button class="btn ghost block" type="button" data-act="closeSheet">Keep the order</button></form></div>`;
+  }
+  if (s.kind === 'remove') {
+    const it = S.menu.find(x => x.id === s.id);
+    return `<div class="sheet-bg" data-act="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-stop="1">
+      <h2 id="sh-t">Remove ${esc(it?.name)}?</h2>
+      <p class="muted small">Buyers won’t see it any more. Past orders keep their record. To hide it for today only, switch it to sold out instead.</p>
+      <button class="btn danger block" data-act="removeYes" data-v="${s.id}">Remove from menu</button>
+      <button class="btn ghost block" data-act="closeSheet">Cancel</button></div></div>`;
+  }
+  return '';
+}
+
+function view() {
+  if (S.loading) return `<div class="center"><div class="spinner" role="status" aria-label="Loading"></div><p class="muted">Loading your shop…</p></div>`;
+  if (!S.account) return authView();
+  if (!S.vendor) return applyView();
+  const body = { orders: ordersView, menu: menuView, today: todayView, ratings: ratingsView }[S.tab]();
+  return `${headerView()}<main class="wrap">${tabsView()}${body}</main>${sheetView()}`;
+}
+
+// Re-render without losing what the person is typing.
+function render() {
+  const a = document.activeElement, id = a && a.id, val = a && 'value' in a ? a.value : null;
+  let sel = null; try { sel = [a.selectionStart, a.selectionEnd]; } catch {}
+  app.innerHTML = view();
+  tick();
+  if (id) {
+    const el = document.getElementById(id);
+    if (el) { if (val !== null && el.value !== val) el.value = val; el.focus(); try { if (sel && sel[0] != null) el.setSelectionRange(...sel); } catch {} }
+  }
+}
+function tick() {
+  document.querySelectorAll('[data-deadline]').forEach(el => {
+    const s = Math.round((+el.dataset.deadline - Date.now()) / 1000);
+    el.textContent = s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'time’s up, refunding';
+  });
+}
+setInterval(tick, 1000);
+
+/* ---------- Actions ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'closeSheet' && e.target.closest('[data-stop]') && b.classList.contains('sheet-bg')) return;
+  const v = b.dataset.v;
+  switch (b.dataset.act) {
+    case 'authBack': Object.assign(S.auth, { step: 'phone', err: '', code: '' }); render(); break;
+    case 'authMode': Object.assign(S.auth, { mode: v, step: 'phone', err: '' }); render(); document.getElementById('f-phone')?.focus(); break;
+    case 'recheck': act(async () => {
+      await refreshAccount(); render();
+      if (!S.vendor && S.account.vendor_application?.status === 'pending') toast('Still under review. We’ll keep checking automatically.');
+    }); break;
+    case 'tab':
+      S.tab = v; if (v === 'orders') { S.unseen = 0; updateTitle(); }
+      render();
+      if (v === 'ratings') act(async () => { await Promise.all([loadReviews(), loadVendor()]); render(); });
+      if (v === 'menu') act(async () => { await loadMenu(); render(); });
+      break;
+    case 'toggleSound': S.sound = !S.sound; render(); if (S.sound) beep(); break;
+    case 'toggleOpen': act(async () => {
+      await call(sb.rpc('vendor_set_open', { p_vendor: S.vendorId, p_open: !S.vendor.is_open }));
+      await loadVendor(); render();
+    }, S.vendor.is_open ? 'Shop paused. Buyers can’t order until you reopen.' : 'Shop open. Buyers can order again.'); break;
+    case 'accept': act(async () => {
+      await call(sb.rpc('vendor_accept', { p_order: v })); await loadOrders(); render();
+    }, 'Accepted. Nearby runners can now take this job.'); break;
+    case 'reject': S.sheet = { kind: 'reject', id: v }; render(); break;
+    case 'ready': act(async () => {
+      await call(sb.rpc('vendor_mark_ready', { p_order: v })); await loadOrders(); render();
+    }, 'Marked ready. The runner will collect it.'); break;
+    case 'toggleItem': { const it = S.menu.find(x => x.id === v); act(async () => {
+      await call(sb.from('menu_items').update({ is_available: !it.is_available }).eq('id', v)); await loadMenu(); render();
+    }, it.is_available ? `${it.name} marked sold out` : `${it.name} available again`); break; }
+    case 'removeItem': S.sheet = { kind: 'remove', id: v }; render(); break;
+    case 'removeYes': { const it = S.menu.find(x => x.id === v); S.sheet = null; act(async () => {
+      await call(sb.from('menu_items').update({ deleted_at: new Date().toISOString() }).eq('id', v)); await loadMenu(); render();
+    }, `${it?.name} removed from your menu`); break; }
+    case 'closeSheet': S.sheet = null; render(); break;
+    case 'signout': act(async () => { await sb.auth.signOut(); teardown(); render(); }); break;
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); } });
+
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'f-vendor') { act(async () => { S.loading = true; render(); await selectVendor(el.value); S.loading = false; render(); }); return; }
+  if (el.id === 'f-new-section') { S.newItem.section = el.value; return; }
+  const field = el.dataset.field, id = el.dataset.id;
+  if (!field) return;
+  const it = S.menu.find(x => x.id === id);
+  if (field === 'name') {
+    const name = el.value.trim();
+    if (name === it.name) return;
+    if (name.length < 2) { toast('Item name needs at least 2 characters.', true); el.value = it.name; return; }
+    act(async () => { await call(sb.from('menu_items').update({ name }).eq('id', id)); await loadMenu(); el.blur(); render(); }, `Renamed to ${name}`);
+  }
+  if (field === 'price') {
+    const price = r2(parseFloat(el.value));
+    if (!(price >= 0.5 && price <= 200)) { toast('Enter a price between RM0.50 and RM200.00.', true); el.value = Number(it.price).toFixed(2); return; }
+    if (price === Number(it.price)) return;
+    act(async () => { await call(sb.from('menu_items').update({ price }).eq('id', id)); await loadMenu(); el.blur(); render(); },
+        `${it.name} now ${fmt(price)}. You receive ${fmt(receives(price))} per item; buyers pay ${fmt(buyerPays(price))}.`);
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'f-new-name') S.newItem.name = e.target.value;
+  if (e.target.id === 'f-new-price') S.newItem.price = e.target.value;
+  if (e.target.id === 'f-phone') S.auth.phone = e.target.value;
+  if (e.target.id === 'f-otp') S.auth.code = e.target.value;
+  const ap = { 'f-ap-business': 'business', 'f-ap-display': 'display', 'f-ap-ssm': 'ssm', 'f-ap-owner': 'owner', 'f-ap-location': 'location', 'f-ap-other': 'other' }[e.target.id];
+  if (ap) S.apply[ap] = e.target.value;
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'f-ap-category') { S.apply.category = e.target.value; render(); document.getElementById('f-ap-other')?.focus(); }
+  if (e.target.id === 'f-ap-agree') S.apply.agree = e.target.checked;
+});
+
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target.dataset.form, a = S.auth;
+  if (f === 'phone') {
+    const n = normPhone(a.phone);
+    if (!n) { a.err = 'Enter a Malaysian mobile number, e.g. 12-345 6789.'; render(); return; }
+    a.busy = true; a.err = ''; render();
+    const { error } = await sb.auth.signInWithOtp({ phone: '+60' + n, options: { channel: 'sms' } });   // codes go by SMS (iSMS)
+    a.busy = false;
+    if (error) { a.err = friendly(error); render(); return; }
+    Object.assign(a, { norm: n, step: 'otp', code: '' }); render();
+    document.getElementById('f-otp')?.focus();
+  }
+  if (f === 'otp') {
+    if (!/^\d{6}$/.test(a.code.trim())) { a.err = 'Enter the 6-digit code from the SMS.'; render(); return; }
+    a.busy = true; a.err = ''; render();
+    const { error } = await sb.auth.verifyOtp({ phone: '+60' + a.norm, token: a.code.trim(), type: 'sms' });
+    a.busy = false;
+    if (error) { a.err = 'That code doesn’t match or has expired. Check your SMS and try again.'; render(); return; }
+    unlockAudio();
+    await boot();
+  }
+  if (f === 'apply') {
+    const p = S.apply, ssm = normSsm(p.ssm), category = (p.category === 'Other' ? p.other : p.category).trim();
+    const fail = msg => { p.err = msg; render(); };
+    if (p.business.trim().length < 2) return fail('Enter your business name as registered with SSM.');
+    if (p.display.trim().length < 2) return fail('Enter the shop name buyers will see on UMakan.');
+    if (!SSM_RE.test(ssm)) return fail('Enter your SSM registration number, e.g. 202301012345 or 001234567-X.');
+    if (p.owner.trim().length < 2) return fail('Enter the owner’s full name as in their IC.');
+    if (p.location.trim().length < 2) return fail('Enter where your shop is on campus.');
+    if (category.length < 2) return fail(p.category === 'Other' ? 'Describe the kind of food you sell.' : 'Choose the kind of food you sell.');
+    if (!p.agree) return fail('Tick the box to confirm your details.');
+    p.err = ''; p.busy = true; render();
+    try {
+      await call(sb.rpc('apply_as_vendor', { p_business_name: p.business, p_display_name: p.display, p_ssm_number: ssm, p_owner_name: p.owner,
+                                             p_location: p.location, p_category: category }));
+      S.account = await call(sb.rpc('my_account'));
+      p.busy = false; render(); toast('Application sent. UMakan ops will review it.');
+    } catch (err) { p.busy = false; fail(friendly(err)); }
+  }
+  if (f === 'add') {
+    const n = S.newItem, name = n.name.trim(), price = r2(parseFloat(n.price));
+    n.section = document.getElementById('f-new-section').value;
+    if (name.length < 2) { n.err = 'Enter the item name buyers will see.'; render(); return; }
+    if (!(price >= 0.5 && price <= 200)) { n.err = 'Enter a price between RM0.50 and RM200.00.'; render(); return; }
+    try {
+      const sort = Math.max(0, ...S.menu.filter(i => i.section === n.section).map(i => i.sort_order)) + 1;
+      await call(sb.from('menu_items').insert({ vendor_id: S.vendorId, name, price, section: n.section, sort_order: sort }));
+      S.newItem = { name: '', price: '', section: n.section, err: '' };
+      document.activeElement?.blur();   // otherwise render() puts the old typed value back
+      await loadMenu(); render(); toast(`${name} added at ${fmt(price)}`);
+    } catch (err) { n.err = friendly(err); render(); }
+  }
+  if (f === 'reject') {
+    const id = S.sheet.id, reason = new FormData(e.target).get('reason');
+    S.sheet = null;
+    act(async () => { await call(sb.rpc('vendor_reject', { p_order: id, p_reason: reason })); await loadOrders(); render(); },
+        'Order rejected. The buyer will be refunded in full within 3 working days.');
+  }
+});
+
+/* ---------- Start ---------- */
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) { sb.realtime.setAuth(session.access_token); await boot(); }
+  else { S.loading = false; render(); }
+})();
+</script>
+</body>
+</html>

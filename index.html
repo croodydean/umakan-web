@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UMakan campus food delivery</title>
+<meta name="claude:search" content="Marketing website for UMakan, a food delivery app for university campuses. Visitors scroll through an animated 3D story of one order, read about the service, see the Buyer and Rider apps for Android and iPhone and the Vendor web app, read the newsroom and find social links. Navy, blue and yellow with a night-time campus scene and a hunger meter that falls as you scroll. Similar to a food delivery company home page.">
+<meta name="description" content="UMakan is food delivery for university campuses. Skip the Q, Just UMakan!">
+<link rel="icon" href="media/logo-mark.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..900;1,700..900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --night:#04102e; --navy:#00205f; --blue:#0c2f8f; --sun:#ffb800; --paper:#f6f3ea; --red:#e2483d; --mint:#62d58a;
+  --gut:max(5vw,18px); --bar:68px;
+  --tile:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%230c2f8f' d='M0 0h256v256H0z'/%3E%3Cpath fill='%23ffb800' d='M128 8l122 120-122 120L6 128z'/%3E%3Cpath fill='%230c2f8f' d='M128 18l112 110-112 110L16 128z'/%3E%3Cpath fill='%231f56cf' d='M128 30l100 98-100 98-100-98z'/%3E%3Cpath fill='%230a2370' d='M128 38l92 90-92 90-92-90z'/%3E%3Cg id='a' fill='%23ffb800'%3E%3Cellipse cx='128' cy='95' rx='9' ry='22'/%3E%3Cellipse cx='128' cy='161' rx='9' ry='22'/%3E%3Cellipse cx='95' cy='128' rx='22' ry='9'/%3E%3Cellipse cx='161' cy='128' rx='22' ry='9'/%3E%3C/g%3E%3Cg fill='%23f3efe4' transform='rotate(45 128 128)'%3E%3Cellipse cx='128' cy='95' rx='9' ry='22'/%3E%3Cellipse cx='128' cy='161' rx='9' ry='22'/%3E%3Cellipse cx='95' cy='128' rx='22' ry='9'/%3E%3Cellipse cx='161' cy='128' rx='22' ry='9'/%3E%3C/g%3E%3Ccircle cx='128' cy='128' r='11' fill='%23e2483d'/%3E%3Cg fill='%23ffb800'%3E%3Ccircle r='34'/%3E%3Ccircle cx='256' r='34'/%3E%3Ccircle cy='256' r='34'/%3E%3Ccircle cx='256' cy='256' r='34'/%3E%3C/g%3E%3Cg fill='%230a2370'%3E%3Ccircle r='25'/%3E%3Ccircle cx='256' r='25'/%3E%3Ccircle cy='256' r='25'/%3E%3Ccircle cx='256' cy='256' r='25'/%3E%3C/g%3E%3Cpath fill='%23ffb800' d='M0 0h256v7H0zM0 249h256v7H0z'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:var(--bar)}
+body{margin:0;background:var(--night);color:var(--navy);font:400 17px/1.55 Figtree,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+img,video{display:block;max-width:100%;height:auto}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}
+ul,ol{list-style:none}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+h1,h2,.shout{font-style:italic;font-weight:900;letter-spacing:-.035em;line-height:.98;text-wrap:balance}
+h2{font-size:clamp(36px,5.2vw,68px)}
+h3{font-weight:800;letter-spacing:-.015em;line-height:1.2}
+.in{max-width:1240px;margin-inline:auto}
+.band{padding:clamp(64px,8vw,112px) var(--gut)}
+.tiles{height:clamp(44px,5vw,72px);background:var(--tile) center/auto 100% repeat-x}
+
+/* slanted labels and buttons, cut at the angle of the UMakan wordmark */
+.slant{position:relative;z-index:0;display:inline-flex;align-items:center;gap:10px;border:0;background:none;text-decoration:none;font-weight:700}
+.slant::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--c,var(--sun));transform:skewX(-11.3deg);transition:background .2s}
+.cta{min-height:54px;padding:0 28px;font-size:18px;font-weight:800;color:var(--navy)}
+.cta:hover{--c:#ffcb45}
+.cta svg{width:16px;height:16px;fill:currentColor}
+
+/* ---------- header ---------- */
+.top{position:fixed;inset:0 0 auto;z-index:20;height:var(--bar);padding-inline:var(--gut);display:flex;align-items:center;gap:18px;background:var(--navy);color:#fff}
+.bug{flex:none;background:var(--paper);border-radius:12px;padding:5px 9px;display:block}
+.bug img{height:44px;width:auto}
+.meter{display:grid;gap:4px;flex:none}
+.meter p{font-style:italic;font-weight:800;font-size:14px;line-height:1;display:flex;gap:6px;align-items:baseline}
+.meter b{font-weight:900;font-size:20px;color:var(--mc,var(--sun));font-variant-numeric:tabular-nums;min-width:2.6em}
+.cells{display:flex;gap:3px;transform:skewX(-11.3deg)}
+.cells i{width:9px;height:9px;background:linear-gradient(90deg,var(--mc,var(--sun)) var(--v,0%),rgba(243,239,228,.22) 0)}
+.top nav{margin-left:auto;display:flex;align-items:center;gap:clamp(16px,2.4vw,34px)}
+.top nav a:not(.slant){text-decoration:none;font-weight:600;font-size:16px;padding:12px 0;box-shadow:inset 0 0 0 var(--sun);transition:box-shadow .2s}
+.top nav a:not(.slant):hover{box-shadow:inset 0 -3px 0 var(--sun)}
+.top nav .slant{min-height:42px;padding:0 20px;color:var(--navy);font-weight:800;font-size:16px}
+#menu{display:none;margin-left:auto;width:46px;height:46px;border:0;background:none;padding:12px}
+#menu i{display:block;height:3px;background:#fff;transform:skewX(-11.3deg)}
+#menu i+i{margin-top:6px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;height:100svh;min-height:560px;overflow:hidden;color:#fff;background:var(--night)}
+.hero video,.hero .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,16,46,.78),rgba(4,16,46,0) 58%)}
+.hero .say{position:absolute;z-index:1;left:var(--gut);right:var(--gut);bottom:clamp(36px,8vh,88px);display:grid;gap:20px;justify-items:start}
+.hero h1{font-size:clamp(50px,8.4vw,128px);line-height:.92;max-width:7.2em}
+.hero p{font-size:clamp(17px,1.5vw,21px);max-width:31em}
+.split{display:grid;grid-template-columns:1fr 1fr}
+.split a{display:flex;align-items:center;min-height:112px;padding:20px var(--gut);text-decoration:none;font-size:clamp(20px,2.2vw,30px);font-weight:900;font-style:italic;letter-spacing:-.02em;transition:background .2s}
+.split a:first-child{background:var(--sun);color:var(--navy)}
+.split a:first-child:hover{background:#ffcb45}
+.split a:last-child{background:var(--blue);color:#fff}
+.split a:last-child:hover{background:#1f56cf}
+
+/* ---------- one order, scroll-driven ---------- */
+.story{position:relative;height:720svh;background:var(--night);color:#fff}
+.stage{position:sticky;top:0;height:100svh;overflow:hidden}
+.stage video{width:100%;height:100%;object-fit:cover}
+.stage::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,13,26,.8),rgba(7,13,26,0) 55%)}
+.stage::before{content:"";position:absolute;inset:0 0 auto;height:calc(var(--bar) + 130px);z-index:1;background:linear-gradient(rgba(4,16,46,.92) 45%,rgba(4,16,46,0))}
+.stage h2{position:absolute;z-index:1;left:var(--gut);top:calc(var(--bar) + 26px);font-size:clamp(19px,1.8vw,24px);letter-spacing:-.01em}
+.steps li{position:absolute;z-index:1;left:var(--gut);bottom:clamp(40px,9vh,96px);max-width:calc(100% - 2*var(--gut));display:grid;gap:14px;justify-items:start;opacity:0;transform:translateX(-48px);transition:opacity .22s,transform .35s cubic-bezier(.16,1,.3,1)}
+.steps li.on{opacity:1;transform:none}
+.steps .slant{padding:6px 16px;color:var(--navy);font-size:16px}
+.steps .slant svg{width:20px;height:20px}
+.steps .shout{font-size:clamp(42px,6.6vw,96px)}
+.steps .shout span{display:block;white-space:nowrap}
+.steps .shout .y{color:var(--sun)}
+.steps p:last-child{font-size:clamp(17px,1.4vw,20px);max-width:27em}
+
+/* ---------- about ---------- */
+.about{background:var(--sun);padding-bottom:0}
+.lead{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(24px,5vw,80px);align-items:end}
+.lead div{display:grid;gap:14px;font-size:clamp(18px,1.5vw,21px);max-width:34em}
+.who{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,56px);margin-top:clamp(40px,5vw,72px)}
+.who h3{font-size:24px;margin-bottom:8px}
+.who li{border-top:4px solid var(--navy);padding-top:18px}
+.about figure{margin:clamp(44px,6vw,80px) calc(-1*var(--gut)) 0}
+.about figure img{width:100%;height:clamp(300px,42vw,640px);object-fit:cover;object-position:62% 50%}
+.facts{background:var(--navy);color:#fff;padding:clamp(28px,3.4vw,44px) var(--gut)}
+.facts dl{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,56px)}
+.facts dt{font-size:clamp(28px,3vw,42px);font-weight:900;font-style:italic;letter-spacing:-.03em;line-height:1.05;color:var(--sun)}
+.facts dd{margin-top:6px}
+
+/* ---------- download ---------- */
+.get{background:var(--blue);color:#fff}
+.get>.in>p{margin-top:16px;font-size:clamp(18px,1.5vw,21px);max-width:36em}
+.tabs{display:flex;gap:8px;margin:clamp(28px,3vw,44px) 0 0 6px}
+.tabs button{--c:rgba(255,255,255,.14);min-height:52px;padding:0 clamp(18px,2.6vw,36px);font-size:clamp(17px,1.5vw,20px);font-weight:800}
+.tabs button:hover{--c:rgba(255,255,255,.26)}
+.tabs button[aria-selected=true]{--c:var(--sun);color:var(--navy)}
+.app{display:grid;grid-template-columns:1fr 1.15fr;background:var(--navy);margin-top:18px}
+.app[hidden]{display:none}
+.app .txt{padding:clamp(26px,4vw,60px);display:flex;flex-direction:column;gap:20px;justify-content:center}
+.app h3{font-size:clamp(28px,3vw,42px);font-weight:900;font-style:italic;letter-spacing:-.03em;line-height:1.05}
+.app li{padding:12px 0;border-top:1px solid rgba(255,255,255,.2)}
+.app li:last-child{border-bottom:1px solid rgba(255,255,255,.2)}
+.stores{display:flex;flex-wrap:wrap;gap:12px}
+.web{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}
+.web .in-link{display:inline-flex;align-items:center;min-height:44px;font-weight:800;font-size:18px;text-underline-offset:5px}
+.web .in-link:hover{color:var(--sun)}
+.web p{flex-basis:100%;font-size:16px;color:#cdd7f2}
+.store{display:flex;align-items:center;gap:12px;flex:1 1 190px;max-width:250px;min-height:62px;padding:8px 18px;border:2px solid rgba(255,255,255,.45);border-radius:12px;text-decoration:none;line-height:1.2}
+.store svg{width:26px;height:26px;fill:currentColor;flex:none}
+.store b{display:block;font-size:18px;font-weight:800}
+.store small{font-size:14px;color:#cdd7f2}
+.store[href]{background:#fff;color:var(--navy);border-color:#fff}
+.store[href] small{color:#46557d}
+.store[href]:hover{background:var(--sun);border-color:var(--sun)}
+.pic{position:relative;min-height:clamp(480px,50vw,660px);overflow:hidden}
+.pic>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phone{position:absolute;bottom:-34px;width:min(43%,270px);border:7px solid #0b0e16;border-radius:34px;outline:3px solid var(--sun);overflow:hidden;background:#fff;transform:rotate(3deg)}
+.note{margin-top:16px;font-size:15px;color:#cdd7f2}
+
+/* ---------- newsroom ---------- */
+.news{background:#fff}
+.news .in{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,72px);align-items:start}
+.news h2{grid-column:1/-1}
+time{display:block;font-size:15px;font-weight:600;color:#4b5a80}
+.first button{position:relative;display:block;width:100%;padding:0;border:0;background:none}
+.first img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:70% 50%}
+.first .slant{position:absolute;left:22px;bottom:20px;color:var(--navy)}
+.first h3{font-size:clamp(24px,2.3vw,32px);margin:6px 0 10px}
+.first time{margin-top:20px}
+.list details{border-top:2px solid var(--navy)}
+.list details:last-child{border-bottom:2px solid var(--navy)}
+.list summary{list-style:none;cursor:pointer;padding:18px 44px 18px 0;position:relative}
+.list summary::-webkit-details-marker{display:none}
+.list summary h3{font-size:clamp(19px,1.6vw,22px);margin-top:4px}
+.list summary::after{content:"";position:absolute;right:6px;top:50%;width:18px;height:18px;margin-top:-9px;background:linear-gradient(var(--navy) 0 0) center/100% 3px no-repeat,linear-gradient(var(--navy) 0 0) center/3px 100% no-repeat;transform:skewX(-11.3deg)}
+.list [open] summary::after{background-size:100% 3px,0 0}
+.list summary:hover h3{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px;text-decoration-color:var(--sun)}
+.list details p{padding:0 44px 22px 0;max-width:38em}
+
+/* ---------- follow: under the stall awning ---------- */
+.awning{--w:56px;height:84px;margin-inline:calc(-1*var(--gut));background:repeating-linear-gradient(90deg,var(--red) 0 var(--w),#fff var(--w) calc(2*var(--w)));-webkit-mask:linear-gradient(#000 0 0) top/100% 57px no-repeat,radial-gradient(28px at 28px 56px,#000 97%,transparent) 0 0/var(--w) 100%;mask:linear-gradient(#000 0 0) top/100% 57px no-repeat,radial-gradient(28px at 28px 56px,#000 97%,transparent) 0 0/var(--w) 100%}
+.follow{background:#f3b13c;padding-top:0}
+.follow .in{padding-top:clamp(44px,6vw,80px);display:grid;grid-template-columns:1fr 1.5fr;gap:clamp(28px,5vw,72px);align-items:center}
+.follow h2+p{margin-top:14px;font-size:clamp(18px,1.5vw,21px)}
+.social{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.social a{display:flex;align-items:center;gap:16px;background:var(--blue);color:#fff;padding:18px 22px;min-height:84px;text-decoration:none;line-height:1.25}
+.social svg{width:30px;height:30px;fill:var(--sun);flex:none}
+.social b{display:block;font-size:20px;font-weight:800}
+.social small{font-size:15px;color:#cdd7f2}
+.social a[href]:hover{background:var(--navy)}
+
+/* ---------- footer ---------- */
+footer{background:var(--navy);color:#fff}
+.foot{padding:clamp(44px,5vw,72px) var(--gut) 32px}
+.foot .in{display:flex;flex-wrap:wrap;gap:36px clamp(36px,8vw,120px);align-items:flex-start}
+.foot .bug{border-radius:18px;padding:12px 18px}
+.foot .bug img{height:104px}
+.foot .shout{font-size:clamp(26px,2.6vw,36px);max-width:8em}
+.foot nav{margin-left:auto;display:grid;grid-template-columns:auto auto;gap:0 clamp(36px,5vw,72px)}
+.foot nav a{padding:9px 0;text-decoration:none;font-weight:600}
+.foot nav a:hover{text-decoration:underline;text-decoration-color:var(--sun);text-decoration-thickness:3px;text-underline-offset:5px}
+.mail{margin-top:14px}.mail a{font-weight:800;text-underline-offset:4px}.fine a{display:inline-block;padding:10px 0;text-underline-offset:4px}
+.fine{flex-basis:100%;font-size:15px;color:#b9c6ea}
+
+/* ---------- film ---------- */
+dialog{width:min(1180px,94vw);max-width:none;padding:0;border:0;background:var(--navy);color:#fff}
+dialog::backdrop{background:rgba(4,10,28,.88)}
+dialog video{width:100%;aspect-ratio:16/9;background:#000}
+dialog div{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 20px;font-weight:700}
+dialog button{min-height:46px;padding:0 18px;border:0;background:none;font-weight:700}
+dialog button:hover{color:var(--sun)}
+
+@media(max-width:1020px){
+  .top nav a:not(.slant){font-size:15px}.top nav{gap:14px}.meter .cells i{width:6px}
+}
+@media(max-width:860px){
+  #menu{display:block}
+  .top nav{display:none;position:absolute;top:var(--bar);left:0;right:0;background:var(--navy);flex-direction:column;align-items:stretch;gap:0;padding:4px var(--gut) 24px}
+  .top nav.open{display:flex}
+  .top nav a:not(.slant){font-size:20px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.18)}
+  .top nav .slant{align-self:flex-start;margin:20px 0 0 5px;min-height:50px;font-size:18px}
+  .lead,.who,.facts dl,.app,.news .in,.follow .in{grid-template-columns:minmax(0,1fr)}
+  .facts dl{gap:20px}
+  .app .pic{order:-1;min-height:min(112vw,560px)}
+  .phone{width:min(44%,230px)}
+}
+@media(max-width:860px),(max-aspect-ratio:1/1){
+  .hero::after,.stage::after{background:linear-gradient(0deg,rgba(4,16,46,.94) 12%,rgba(4,16,46,.55) 38%,rgba(4,16,46,0) 60%)}
+}
+@media(max-width:480px){
+  .split a{min-height:88px;font-size:19px;line-height:1.15}
+  .social{grid-template-columns:minmax(0,1fr)}
+  .tabs{gap:5px}.tabs button{flex:1;justify-content:center;padding:0 8px}
+  .store{max-width:none}
+  .foot nav{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before{transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="bug" href="#top"><img src="media/logo-full.webp" alt="UMakan home" width="43" height="44"></a>
+  <div class="meter" id="meter" aria-hidden="true"><p>Hunger <b>58%</b></p><div class="cells"></div></div>
+  <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i></button>
+  <nav id="nav" aria-label="Main">
+    <a href="#about">About us</a>
+    <a href="#newsroom">Newsroom</a>
+    <a href="#follow">Follow us</a>
+    <a class="slant" href="#download">Download app</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="hero" aria-label="Welcome">
+  <video id="heroV" muted loop playsinline preload="auto" aria-hidden="true"></video>
+  <div class="say">
+    <h1>Skip the Q, Just UMakan!</h1>
+    <p>Food delivery for your university campus. Order from shops on campus and a student rider brings it to you.</p>
+    <button class="slant cta" data-film><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 0l13 8-13 8z"/></svg>Watch the film</button>
+  </div>
+</section>
+
+<div class="split">
+  <a href="#about">Read about us</a>
+  <a href="#download">Download app</a>
+</div>
+
+<section class="story" id="story" aria-labelledby="story-h">
+  <div class="stage">
+    <video id="storyV" muted playsinline preload="none" aria-hidden="true"></video>
+    <h2 id="story-h">How one order works</h2>
+    <ol class="steps" id="steps"></ol>
+  </div>
+</section>
+
+<div class="tiles" aria-hidden="true"></div>
+
+<section class="about band" id="about">
+  <div class="in">
+    <div class="lead">
+      <h2>UMakan is how campus feeds campus.</h2>
+      <div>
+        <p>We are a food delivery app made for university campuses. Shops on campus cook, student riders deliver, and you get to stay where you are.</p>
+        <p>We bring orders to residential colleges, faculties and other drop points around campus.</p>
+      </div>
+    </div>
+    <ul class="who">
+      <li><h3>Buyers</h3><p>Choose a shop, pick your drop point and pay in the app. Follow the food from the kitchen to you.</p></li>
+      <li><h3>Vendors</h3><p>Campus shops set their own prices, accept the orders they can handle and get paid out every week.</p></li>
+      <li><h3>Riders</h3><p>Students earn between classes, by motorcycle, by bicycle or on foot.</p></li>
+    </ul>
+  </div>
+  <figure><img src="media/arrive.jpg" alt="Scene from the UMakan film: a rider in a graduation cap arrives at a hostel, where a student lifts the food bag in celebration." loading="lazy" width="2400" height="1000"></figure>
+</section>
+<div class="facts"><dl class="in">
+  <div><dt>4-digit code</dt><dd>You give it to your rider at handover, so the food reaches the right person.</dd></div>
+  <div><dt>RM5 minimum</dt><dd>A single plate is usually enough to place an order.</dd></div>
+  <div><dt>3 working days</dt><dd>That is the longest you wait for your money back when an order is refunded.</dd></div>
+</dl></div>
+
+<section class="get band" id="download">
+  <div class="in">
+    <h2>Download the app</h2>
+    <p>Buyers and riders get an app, coming to Android and iPhone. Vendors run their shop from a web app in any browser.</p>
+    <div class="tabs" role="tablist" aria-label="Choose an app" id="tabs"></div>
+    <div id="apps"></div>
+    <p class="note">App screens show a sample order.</p>
+  </div>
+</section>
+
+<section class="news band" id="newsroom">
+  <div class="in">
+    <h2>Newsroom</h2>
+    <article class="first">
+      <button data-film aria-label="Watch the UMakan film"><img src="media/pickup.jpg" alt="Scene from the film: the rider collects an order at Mamak Kampus." loading="lazy" width="2400" height="1000"><span class="slant cta"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 0l13 8-13 8z"/></svg>Watch the film</span></button>
+      <time datetime="2026-12-23">23 December 2026</time>
+      <h3>Our first film is out: one hungry student, one scooter, 20 seconds</h3>
+      <p>It is 9:55 at the library. Brain full, stomach empty. See how a plate of nasi kandar gets from the campus mamak to the hostel door.</p>
+    </article>
+    <div class="list" id="news"></div>
+  </div>
+</section>
+
+<section class="follow band" id="follow">
+  <div class="awning" aria-hidden="true"></div>
+  <div class="in">
+    <div><h2>Follow us</h2><p>New shops, app updates and the next film.</p><p class="mail">Questions? Email <a href="mailto:umakanapp@gmail.com">umakanapp@gmail.com</a></p></div>
+    <div class="social" id="social"></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="tiles" aria-hidden="true"></div>
+  <div class="foot"><div class="in">
+    <a class="bug" href="#top"><img src="media/logo-full.webp" alt="Back to top" width="101" height="104"></a>
+    <p class="shout">Skip the Q, Just UMakan!</p>
+    <nav aria-label="Footer">
+      <a href="#about">About us</a><a href="#buyer">Buyer app</a>
+      <a href="#newsroom">Newsroom</a><a href="#vendor">Vendor web app</a>
+      <a href="#follow">Follow us</a><a href="#rider">Rider app</a>
+      <a href="vendor.html?register">Register your shop</a><a href="vendor.html">Vendor sign in</a>
+    </nav>
+    <p class="fine">© 2026 UMakan, Kuala Lumpur. <a href="mailto:umakanapp@gmail.com">umakanapp@gmail.com</a></p>
+  </div></div>
+</footer>
+
+<dialog id="film" aria-label="The UMakan film">
+  <video id="filmV" controls playsinline preload="none"></video>
+  <div><span>UMakan, the 20-second film</span><button id="filmX">Close</button></div>
+</dialog>
+
+<script>
+{
+/* ============================================================
+   EDIT HERE. Paste a web address between the quotes and the
+   button turns from "Coming soon" into a working link.
+   ============================================================ */
+const LINKS = {
+  buyer:  { android: '', ios: '' },
+  rider:  { android: '', ios: '' },
+  social: { Instagram: 'https://www.instagram.com/umakan_app/', TikTok: 'https://www.tiktok.com/@umakan_app', Facebook: '', YouTube: '' },
+};
+/* the vendor web app, in this same folder */
+const VENDOR_WEB = { register: 'vendor.html?register', signin: 'vendor.html' };
+
+const NEWS = [
+  ['2026-12-21', 'You pay the shop’s own price for food', 'Dishes are listed at the price the shop sets. Each order then adds delivery and one service fee: RM1.50 for food up to RM30, 7% up to RM50, 6% up to RM100, and 5% above that.'],
+  ['2026-12-21', 'Riders earn RM10 extra for every 100 deliveries', 'The bonus arrives at the 100th delivery in a calendar month, then the 200th, the 300th and so on. The count starts again on the 1st.'],
+  ['2026-12-21', 'Changed your mind? Cancel until the shop accepts', 'Buyers can now cancel an order themselves before the kitchen starts. If you have already paid, your money comes back within 3 working days.'],
+  ['2026-12-15', 'Spot your rider before they reach you', 'Your order now shows how your rider is travelling and, for a motorcycle, the plate number.'],
+];
+
+const APPS = [
+  { id: 'buyer', tab: 'Buyer', name: 'Order food, wherever you are on campus', pos: '72% 50%', phone: 'left:7%',
+    alt: 'A student outside the hostel holds up a UMakan food bag.', screen: 'Buyer app: an order on the way, with a handover code and a map of the rider.',
+    does: ['Follow each step, from the kitchen to your drop point', 'See your rider move on the map', 'Cancel for free until the shop accepts', 'Rate the food and the rider'] },
+  { id: 'vendor', tab: 'Vendor', name: 'Run your shop’s orders from one screen', pos: '30% 50%', phone: 'right:7%',
+    alt: 'Two cooks at the Mamak Kampus stall, one pulling teh tarik and one at the wok.', screen: 'Vendor web app: a new order waiting to be accepted and another being prepared.',
+    does: ['Register your shop with your phone number', 'Set your own prices and mark dishes sold out', 'Accept an order, cook it, mark it ready', 'Get paid to your bank account every week'] },
+  { id: 'rider', tab: 'Rider', name: 'Deliver between classes and get paid', pos: '88% 50%', phone: 'left:7%',
+    alt: 'A UMakan rider jumps a scooter over a road hump on campus.', screen: 'Rider app: a job showing the shop, the drop point and the earnings.',
+    does: ['Go online when you are free and pick your jobs', 'Ride a motorcycle, cycle or walk', 'Get directions in Google Maps or Waze', 'Earn RM10 extra for every 100 deliveries in a month'] },
+];
+
+/* t = second of the film at which each step begins */
+const STEPS = [
+  { t: 0,    tag: '9:55, library',   a: 'Brain full.', b: 'Stomach empty.', p: 'The queue is long and the deadline is close.' },
+  { t: 2.8,  tag: 'Open UMakan',     a: 'Tap. Tap.',   b: 'Nasi kandar.',   p: 'Choose a campus shop, pick your drop point and pay.' },
+  { t: 6.4,  tag: 'Rider accepted',  ok: 1, a: 'Rider’s in.',   p: 'A student rider takes the job.' },
+  { t: 8.4,  tag: 'Vendor accepted', ok: 1, a: 'Kitchen’s on.', p: 'The shop starts cooking, and your app tells you.' },
+  { t: 11.4, tag: 'Picked up',       ok: 1, a: 'Boxed up.',     p: 'Sealed, labelled and on the scooter.' },
+  { t: 13.1, tag: 'On the way',      a: 'Coming',      b: 'in hot.',        p: 'Watch your rider cross campus on the map.' },
+  { t: 16.6, tag: 'Delivered',       ok: 1, b: 'Makan time!',   p: 'Give your rider the 4-digit code. The food is yours.' },
+];
+const FILM_END = 17.85;
+/* the film’s own hunger meter: [second, percent] */
+const HUNGER = [[0,58],[.5,62],[1.4,86],[1.56,99],[6,99],[6.3,94],[7.5,94],[7.7,88],[9.2,88],[9.5,93],[10.5,97],[12.8,97],[16.6,99],[17.1,99],[17.55,0],[20,0]];
+
+const ICON = {
+  android: 'M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z',
+  ios: 'M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701',
+  Instagram: 'M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077',
+  TikTok: 'M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z',
+  Facebook: 'M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z',
+  YouTube: 'M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z',
+};
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+const link = u => /^https:\/\//.test(u) ? `href="${u.replace(/"/g, '%22')}"` : '';
+const TICK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#13803c"/><path d="M5.8 10.4l3 3 5.6-6.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/* ---------- fill the page ---------- */
+$('#steps').innerHTML = STEPS.map(s => `<li><p class="slant">${s.ok ? TICK : ''}${s.tag}</p><p class="shout">${s.a ? `<span>${s.a}</span>` : ''}${s.b ? `<span class="y">${s.b}</span>` : ''}</p><p>${s.p}</p></li>`).join('');
+
+$('#tabs').innerHTML = APPS.map(a => `<button class="slant" role="tab" id="tab-${a.id}" aria-controls="${a.id}" data-app="${a.id}">${a.tab}</button>`).join('');
+const store = (u, k, name, shop) => `<a class="store" ${link(u)}>${icon(k)}<span><b>${name}</b><small>${link(u) ? 'Get it on ' + shop : 'Coming soon'}</small></span></a>`;
+$('#apps').innerHTML = APPS.map(a => `<article class="app" role="tabpanel" id="${a.id}" aria-labelledby="tab-${a.id}">
+  <div class="txt"><h3>${a.name}</h3><ul>${a.does.map(d => `<li>${d}</li>`).join('')}</ul>
+  ${a.id === 'vendor' ? `<div class="web"><a class="slant cta" href="${VENDOR_WEB.register}">Register your shop</a><a class="in-link" href="${VENDOR_WEB.signin}">Vendor sign in</a><p>The vendor web app runs in your browser, with nothing to install.</p></div>` : `<div class="stores">${store(LINKS[a.id].android, 'android', 'Android', 'Google Play')}${store(LINKS[a.id].ios, 'ios', 'iPhone', 'the App Store')}</div>`}</div>
+  <div class="pic"><img src="media/${a.id}.jpg" alt="${a.alt}" style="object-position:${a.pos}" loading="lazy" width="1200" height="1200"><div class="phone" style="${a.phone}"><img src="media/screen-${a.id}.jpg" alt="${a.screen}" loading="lazy" width="720" height="1440"></div></div></article>`).join('');
+
+const day = d => { const [y, m, n] = d.split('-').map(Number); return new Date(y, m - 1, n).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); };
+$('#news').innerHTML = NEWS.map(([d, h, p]) => `<details><summary><time datetime="${d}">${day(d)}</time><h3>${h}</h3></summary><p>${p}</p></details>`).join('');
+$('#social').innerHTML = Object.entries(LINKS.social).map(([n, u]) => `<a ${link(u)}>${icon(n)}<span><b>${n}</b><small>${link(u) ? 'Follow UMakan' : 'Coming soon'}</small></span></a>`).join('');
+
+/* ---------- app tabs ---------- */
+const pick = (id, focus) => { $$('#tabs button').forEach(b => { const on = b.dataset.app === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }); $$('.app').forEach(p => p.hidden = p.id !== id); };
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick(b.dataset.app); });
+$('#tabs').addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const i = APPS.findIndex(a => a.id === e.target.dataset.app); pick(APPS[(i + d + APPS.length) % APPS.length].id, true); });
+const toApp = () => { const id = location.hash.slice(1); if (APPS.some(a => a.id === id)) { pick(id); $('#download').scrollIntoView(); } };
+pick('buyer'); toApp(); addEventListener('hashchange', toApp);
+$$('.foot nav a').forEach(a => a.addEventListener('click', () => { if (a.hash === location.hash) toApp(); }));
+
+/* ---------- menu ---------- */
+const menu = open => { $('#nav').classList.toggle('open', open); $('#menu').setAttribute('aria-expanded', open); };
+$('#menu').addEventListener('click', () => menu(!$('#nav').classList.contains('open')));
+$('#nav').addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+
+/* ---------- hero loop ---------- */
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), tall = matchMedia('(max-aspect-ratio: 1/1)');
+const heroV = $('#heroV'), storyV = $('#storyV');
+const heroSrc = () => { const k = tall.matches ? 'tall' : 'wide'; heroV.poster = `media/hero-${k}.jpg`; heroV.src = `media/hero-${k}.mp4`; if (!calm.matches) heroV.play().catch(() => {}); };
+heroSrc();
+const seeHero = new IntersectionObserver(([e]) => { if (e.isIntersecting && !calm.matches) heroV.play().catch(() => {}); else heroV.pause(); });
+seeHero.observe(heroV);
+
+/* ---------- story: scrolling plays the film ----------
+   The clip is fetched whole so that any frame can be reached at once. */
+let storyUrl, storyReq = 0;
+const loadStory = async () => {
+  const n = ++storyReq, k = tall.matches ? 'tall' : 'wide'; storyV.poster = `media/story-${k}.jpg`;
+  try { const r = await fetch(`media/story-${k}.mp4`); if (!r.ok) throw 0; const b = await r.blob(); if (n !== storyReq) return; if (storyUrl) URL.revokeObjectURL(storyUrl); storyUrl = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); storyV.src = storyUrl; }
+  catch { if (n === storyReq) storyV.src = `media/story-${k}.mp4`; }
+  storyV.preload = 'auto'; storyV.load();
+};
+loadStory();
+tall.addEventListener('change', () => { heroSrc(); loadStory(); });
+/* phones show a frame only after the clip has been started once */
+addEventListener('touchstart', () => storyV.play().then(() => storyV.pause()).catch(() => {}), { once: true, passive: true });
+
+const cells = $('.cells'), pct = $('.meter b'), meter = $('#meter'), items = $$('#steps li'), story = $('#story');
+cells.innerHTML = '<i></i>'.repeat(12);
+const hungerAt = t => { for (let i = 1; i < HUNGER.length; i++) if (t <= HUNGER[i][0]) { const [a, x] = HUNGER[i - 1], [b, y] = HUNGER[i]; return x + (y - x) * (t - a) / (b - a); } return 0; };
+let now = 0, step = -1, shown = -1, raf = 0;
+const goal = () => { const r = story.getBoundingClientRect(); return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight))) * FILM_END; };
+const draw = () => {
+  const g = goal(); now = calm.matches || Math.abs(g - now) < .012 ? g : now + (g - now) * .16;
+  if (storyV.readyState && !storyV.seeking && Math.abs(storyV.currentTime - now) > .02) storyV.currentTime = now;
+  const s = STEPS.findLastIndex(x => now >= x.t);
+  if (s !== step) { step = s; items.forEach((el, i) => el.classList.toggle('on', i === s)); }
+  const h = Math.round(hungerAt(now));
+  if (h !== shown) { shown = h; pct.textContent = h + '%'; meter.style.setProperty('--mc', h < 1 ? 'var(--mint)' : h > 90 ? '#ff6a55' : 'var(--sun)'); [...cells.children].forEach((c, i) => c.style.setProperty('--v', Math.min(100, Math.max(0, (h / 100 * 12 - i) * 100)) + '%')); }
+  raf = now !== g || storyV.seeking || (storyV.readyState && Math.abs(storyV.currentTime - now) > .02) ? requestAnimationFrame(draw) : 0;
+};
+const wake = () => { if (!raf) raf = requestAnimationFrame(draw); };
+addEventListener('scroll', wake, { passive: true }); addEventListener('resize', wake); storyV.addEventListener('loadeddata', wake); draw();
+
+/* ---------- the film, with sound ---------- */
+const film = $('#film'), filmV = $('#filmV');
+$$('[data-film]').forEach(b => b.addEventListener('click', () => { if (!filmV.src) filmV.src = 'media/film.mp4'; film.showModal(); filmV.currentTime = 0; filmV.play().catch(() => {}); }));
+$('#filmX').addEventListener('click', () => film.close());
+film.addEventListener('click', e => { if (e.target === film) film.close(); });
+film.addEventListener('close', () => filmV.pause());
+}
+</script>
+</body>
+</html>
