@@ -200,6 +200,7 @@ const S = {
   noRiderForm: {},   // no-rider times being typed, until saved
   feeForm: null, feeLog: [],   // Fees tab: the form as typed (percent and RM strings), recent changes
   drops: [], dropForm: null, distShop: null, dists: [],   // Locations tab: every location, the add/edit form, the shop picked for distances
+  buyers: null, buyerQuery: '',
   sheet: null,          // { kind: 'order', id, detail } | { kind: 'confirm', ... }
   team: [], teamLog: [], teamForm: { phone: '', name: '', role: 'support', err: '' },   // Team tab (superadmins)
   sys: null, itOrders: [],   // System tab; the bare order list the IT Developer sees on Live
@@ -226,8 +227,8 @@ function normPhone(raw) {
 }
 // Admin Ops staff roles (public.admin_role). Each sees only its own tabs; the server enforces the same split.
 const ROLE_LABEL = { superadmin: 'Superadmin', admin: 'Admin', it_dev: 'IT Developer', support: 'Customer service' };
-const TABS_FOR = { superadmin: ['dash', 'live', 'help', 'money', 'history', 'fees', 'locations', 'runners', 'shops', 'apps', 'team', 'system'],
-                   admin: ['dash', 'live', 'help', 'money', 'history', 'fees', 'locations', 'runners', 'shops', 'apps', 'system'],
+const TABS_FOR = { superadmin: ['dash', 'live', 'help', 'money', 'history', 'fees', 'locations', 'buyers', 'runners', 'shops', 'apps', 'team', 'system'],
+                   admin: ['dash', 'live', 'help', 'money', 'history', 'fees', 'locations', 'buyers', 'runners', 'shops', 'apps', 'system'],
                    support: ['live', 'help'], it_dev: ['live', 'system'] };
 const role = () => S.account?.staff_role || null;
 const isSuper = () => role() === 'superadmin' || role() === 'admin';   // full Ops access (only the superadmin also has Team)
@@ -309,6 +310,9 @@ async function loadRunners() {
   S.runners = await call(sb.from('runners').select('user_id,full_name,short_name,matric_no,status,vehicle,plate_no,bank_name,bank_account,is_online,rating_sum,rating_count,created_at,approved_at')
     .order('created_at', { ascending: false }));
 }
+async function loadBuyers() {
+  S.buyers = await call(sb.rpc('admin_buyers'));
+}
 async function loadVendors() {
   S.vendors = await call(sb.from('vendors').select('id,name,business_name,place,category,prep_min_minutes,prep_max_minutes,is_open,is_active,rating_sum,rating_count,lat,lng,ssm_number,owner_name').order('name'));
 }
@@ -368,10 +372,13 @@ async function loadOrderDetail(id) {
   return { lines, events, chat, refunds, payments };
 }
 let reloadTimer;
-function reloadSoon(what = ['orders']) {
+const reloadWhat = new Set();   // requests close together add up, so none is lost
+function reloadSoon(want = ['orders']) {
   clearTimeout(reloadTimer);
+  want.forEach(w => reloadWhat.add(w));
   reloadTimer = setTimeout(() => act(async () => {
-    await Promise.all(what.map(w => ({ orders: loadOrders, runners: loadRunners, vendors: loadVendors, settings: loadSettings, applications: loadApplications, feelog: loadFeeLog, push: loadPush, drops: loadDrops, dists: loadDists, team: loadTeam, system: loadSystem, itorders: loadItOrders, help: loadHelp }[w]())));
+    const what = [...reloadWhat]; reloadWhat.clear();
+    await Promise.all(what.map(w => ({ orders: loadOrders, runners: loadRunners, buyers: loadBuyers, vendors: loadVendors, settings: loadSettings, applications: loadApplications, feelog: loadFeeLog, push: loadPush, drops: loadDrops, dists: loadDists, team: loadTeam, system: loadSystem, itorders: loadItOrders, help: loadHelp }[w]())));
     if (isSuper() && what.includes('orders')) await loadItemRefunds();
     if (S.sheet?.kind === 'order') S.sheet.detail = await loadOrderDetail(S.sheet.id);
     if (S.sheet?.kind === 'report') S.sheet.detail = await loadReportDetail(S.sheet.id);
@@ -439,7 +446,8 @@ async function boot() {
 }
 function teardown() {
   chans.forEach(c => sb.removeChannel(c)); chans = [];
-  Object.assign(S, { account: null, orders: [], runners: [], vendors: [], sheet: null, reports: [], resolved: [], waiting: [], itemRefunds: [],
+  clearTimeout(reloadTimer); reloadWhat.clear();
+  Object.assign(S, { account: null, buyers: null, buyerQuery: '', orders: [], runners: [], vendors: [], sheet: null, reports: [], resolved: [], waiting: [], itemRefunds: [],
                      email: '', auth: { step: 'phone', phone: '', code: '', norm: '', err: '', busy: false } });
 }
 sb.auth.onAuthStateChange((event, session) => { if (session) sb.realtime.setAuth(session.access_token); });
@@ -705,13 +713,16 @@ function downloadCsv() {
   const H = S.history, d = H.data;
   if (!d) return;
   const t = histTable(H.view, d);
+  saveCsv(`umakan-${H.view}-${H.from}-to-${H.to}.csv`, t.cols, t.rows);
+}
+function saveCsv(name, cols, rows) {
   // Quote every cell; a name starting with = + - @ would run as a formula in a spreadsheet, so it gets a leading '.
   const cell = (v, k) => { let s = k === 'rm' ? Number(v || 0).toFixed(2) : String(v ?? ''); if (!k && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const lines = [t.cols.map(([h]) => cell(h)).join(','), ...t.rows.map(r => t.cols.map(([, f, k]) => cell(f(r), k)).join(','))];
+  const lines = [cols.map(([h]) => cell(h)).join(','), ...rows.map(r => cols.map(([, f, k]) => cell(f(r), k)).join(','))];
   const blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `umakan-${H.view}-${H.from}-to-${H.to}.csv`;
+  a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -968,6 +979,31 @@ function locationsView() {
       <span class="small muted">Worked out in a straight line between the map pins. Where the way there is longer, type the real distance. Fees use the bands in the Fees tab: ${S.settings ? `${fmt(S.settings.fee_up_to_1km)} up to 1 km, ${fmt(S.settings.fee_up_to_2km)} up to 2 km, ${fmt(S.settings.fee_over_2km)} over 2 km` : ''}, before any peak or weather surcharge.</span></div>
     ${dist}
   </section>`;
+}
+
+// [heading, value, kind] as in histTable; the page and the CSV both use it.
+const BUYER_COLS = [['Buyer', b => b.name || 'No name'], ['Orders', b => b.orders, 'n'], ['Total paid', b => b.paid, 'rm'],
+  ['Last order', b => b.last_order ? day(b.last_order) : 'Not yet'], ['Joined', b => day(b.joined)], ['Phone ends', b => b.phone_end || '']];
+const buyersFound = () => {
+  const q = S.buyerQuery.trim().toLowerCase();
+  return (S.buyers || []).filter(b => !q || (b.name || '').toLowerCase().includes(q) || (b.phone_end || '').includes(q));
+};
+function buyersView() {
+  if (!S.buyers) return '<div class="center"><div class="spinner" role="status" aria-label="Loading"></div></div>';
+  const all = S.buyers, list = buyersFound(), shown = list.slice(0, HIST_SHOWN), sum = k => all.reduce((a, b) => a + Number(b[k]), 0);
+  const ordered = all.filter(b => b.orders > 0).length;
+  return `
+  <section class="panel"><div class="panel-h" style="flex-wrap:wrap;gap:8px"><h2>Buyers</h2>
+      <span class="small muted num">${all.length} registered · ${ordered} ordered · ${sum('orders')} order${sum('orders') === 1 ? '' : 's'} · ${fmt(r2(sum('paid')))}</span>
+      <div class="input" style="flex:1 1 180px;max-width:280px"><input id="f-buyer-q" type="search" placeholder="Find by name or last 4 digits" value="${esc(S.buyerQuery)}" aria-label="Find a buyer"></div>
+      <button class="btn ghost" data-act="buyersCsv" ${list.length ? '' : 'disabled'}>Download CSV</button></div>
+    ${list.length ? `<div class="tablewrap"><table>
+      <tr>${BUYER_COLS.map(([h, , k]) => `<th${k ? ' class="r"' : ''}>${h}</th>`).join('')}</tr>
+      ${shown.map(b => `<tr>${BUYER_COLS.map(([, f, k], i) => `<td class="${k ? 'r ' : ''}num">${k === 'rm' ? `<b>${fmt(f(b))}</b>` : i === 0 ? `<b>${esc(f(b))}</b>` : esc(f(b))}</td>`).join('')}</tr>`).join('')}
+    </table></div>${list.length > HIST_SHOWN ? `<p class="small muted" style="padding:10px 16px">Showing ${HIST_SHOWN} of ${list.length}. The CSV has all of them.</p>` : ''}`
+      : `<p class="empty">${all.length ? 'No buyer matches that.' : 'No buyers have registered yet.'}</p>`}
+  </section>
+  <p class="small faint">Everyone who registered in the buyer app, biggest spender first. Orders are the ones delivered, since the start. Total paid includes delivery and service fees, less refunds. For one period, use Order history → By buyer.</p>`;
 }
 
 function runnersView() {
@@ -1378,11 +1414,11 @@ function view() {
   const active = S.orders.filter(o => ACTIVE.includes(o.status)).length, pending = S.runners.filter(r => r.status === 'pending').length;
   const apps = S.applications.filter(a => a.status === 'pending').length;
   const tabs = [['dash', 'Dashboard'], ['live', 'Live' + (active ? `<span class="badge num">${active}</span>` : '')],
-                ['help', 'Help' + (S.reports.length + S.waiting.length ? `<span class="badge num">${S.reports.length + S.waiting.length}</span>` : '')], ['money', 'Money today'], ['history', 'Order history'], ['fees', 'Fees'], ['locations', 'Locations'],
+                ['help', 'Help' + (S.reports.length + S.waiting.length ? `<span class="badge num">${S.reports.length + S.waiting.length}</span>` : '')], ['money', 'Money today'], ['history', 'Order history'], ['fees', 'Fees'], ['locations', 'Locations'], ['buyers', 'Buyers'],
                 ['runners', 'Runners' + (pending ? `<span class="badge num">${pending}</span>` : '')], ['shops', 'Shops'],
                 ['apps', 'Shop applications' + (apps ? `<span class="badge num">${apps}</span>` : '')], ['team', 'Team'], ['system', 'System']]
     .filter(([k]) => TABS_FOR[role()].includes(k));
-  const body = { dash: dashView, history: historyView, live: role() === 'it_dev' ? itLiveView : liveView, money: moneyView, fees: feesView, locations: locationsView, runners: runnersView,
+  const body = { dash: dashView, history: historyView, live: role() === 'it_dev' ? itLiveView : liveView, money: moneyView, fees: feesView, locations: locationsView, buyers: buyersView, runners: runnersView,
                  shops: shopsView, shop: shopView, apps: appsView, team: teamView, system: systemView, help: helpView }[S.tab]();
   const sheet = S.sheet ? ({ order: orderSheet, rejectApp: rejectAppSheet, report: reportSheet, decline: declineSheet,
     options: () => MenuOptions.sheet(S.sheet, S.shopMenu.find(x => x.id === S.sheet.id)?.name) }[S.sheet.kind] || confirmSheet)() : '';
@@ -1451,6 +1487,7 @@ document.addEventListener('click', e => {
     }
     case 'histView': S.history.view = v; render(); break;
     case 'csv': downloadCsv(); break;
+    case 'buyersCsv': saveCsv(`umakan-buyers-${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' })}.csv`, BUYER_COLS, buyersFound()); break;
     case 'authBack': Object.assign(S.auth, { step: 'phone', err: '', code: '' }); render(); break;
     case 'google': {
       // Back to this same page after Google; staff access still comes only from Team.
@@ -1463,6 +1500,7 @@ document.addEventListener('click', e => {
     case 'tab':
       S.tab = v; render();
       if (v === 'dash' || v === 'history') { loadPeriod(v); if (v === 'dash') reloadSoon(['help']); }
+      if (v === 'buyers') reloadSoon(['buyers']);
       if (v === 'runners') reloadSoon(['runners']);
       if (v === 'shops') reloadSoon(['vendors', 'orders']);
       if (v === 'apps') reloadSoon(['applications', 'vendors']);   // vendors: approved rows show the shop's current name
@@ -1572,6 +1610,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) {
 document.addEventListener('input', e => {
   const id = e.target.id, val = e.target.value;
   if (id === 'f-phone') S.auth.phone = val;
+  if (id === 'f-buyer-q') { S.buyerQuery = val; render(); }
   if (id === 'f-otp') S.auth.code = val;
   // Keep half-typed forms in state so a live refresh never wipes them.
   const shopField = { 'f-shop-name': 'name', 'f-shop-place': 'place', 'f-shop-category': 'category', 'f-shop-prepmin': 'prep_min', 'f-shop-prepmax': 'prep_max' }[id];
