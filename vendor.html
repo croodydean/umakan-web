@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UMakan Vendor</title>
 <link rel="icon" href="logo-mark.webp">
+<link rel="manifest" href="vendor.webmanifest">
+<link rel="apple-touch-icon" href="icon-apple.png">
+<meta name="apple-mobile-web-app-title" content="UMakan Shop">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
 <style>
@@ -60,6 +64,8 @@ p{margin:0}
 main{padding-bottom:60px}
 .banner{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:600;font-size:14px}
 .banner.warn{background:var(--warn-soft);color:var(--warn)}
+.install{background:var(--app);border-radius:12px;padding:14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.install img{border-radius:10px;border:1px solid var(--line)} .install div{flex:1 1 200px} .install h2{font-size:15px;margin:0 0 2px}
 .linkbtn{background:none;border:0;padding:4px 0;font:inherit;color:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 @media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
@@ -146,6 +152,7 @@ a.btn{text-decoration:none}
 <script src="config.js"></script>
 <script src="menu-options.js"></script>
 <script src="alert-sound.js"></script>
+<script src="screen-awake.js"></script>
 <script>
 /* UMakan vendor console, connected to the Supabase backend.
    Reads: my_account(), vendors, platform_settings, vendor_orders, order_lines, menu_items, vendor_reviews.
@@ -229,6 +236,23 @@ document.addEventListener('click', () => AlertSound.start());
 const syncRing = () => AlertSound.ring(S.sound && AlertSound.waiting(S.orders, S.settings.vendor_accept_seconds, Date.now()));
 const soundBanner = () => !S.sound ? '<p class="banner warn" role="status">Sound is off. New orders won’t ring. <button class="linkbtn" data-act="toggleSound">Turn it on</button></p>'
   : AlertSound.ready() ? '' : '<p class="banner warn" role="status">Your browser is blocking sound, so new orders won’t ring yet. <button class="linkbtn" data-act="allowSound">Tap to turn on sound</button></p>';
+/* ---------- Install on the phone's home screen ---------- */
+let installEvent = null;   // Chrome's own install prompt, when it offers one
+const readFlag = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; render(); });
+window.addEventListener('appinstalled', () => { installEvent = null; S.installHidden = true; render(); });
+function installCard() {
+  const isApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isPhone = isApple || /Android/.test(navigator.userAgent);
+  if (isInstalled() || S.installHidden || readFlag('umakan.install-hidden') || !(installEvent || isPhone)) return '';
+  const how = installEvent ? 'Opens full screen from its own icon, like an app.'
+    : isApple ? 'In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. Open it from the new icon and sign in once more.'
+    : 'In Chrome, tap the <b>⋮</b> menu, then <b>Add to Home screen</b>.';
+  return `<section class="install" aria-label="Install"><img src="icon-192.png" alt="" width="44" height="44">
+    <div><h2>Put UMakan Shop on your phone</h2><p class="small muted">${how}</p></div>
+    ${installEvent ? '<button class="btn navy" data-act="install">Install</button>' : ''}<button class="btn ghost" data-act="hideInstall">${installEvent ? 'Not now' : 'OK, hide this'}</button></section>`;
+}
 function updateTitle() { document.title = (S.unseen ? `(${S.unseen}) New order · ` : '') + 'UMakan Vendor'; }
 window.addEventListener('focus', () => { if (S.tab === 'orders') { S.unseen = 0; updateTitle(); } });
 
@@ -344,7 +368,7 @@ function teardown() {
   Object.assign(S, { account: null, vendorId: null, vendor: null, orders: [], lines: {}, menu: [], reviews: [], unseen: 0, sheet: null,
                      auth: { mode: 'login', step: 'phone', phone: '', code: '', norm: '', err: '', busy: false },
                      apply: { business: '', display: '', ssm: '', owner: '', location: '', category: '', other: '', agree: false, err: '', busy: false } });
-  updateTitle(); syncRing();
+  updateTitle(); syncRing(); ScreenAwake.keep(false);
 }
 sb.auth.onAuthStateChange((event, session) => {
   if (session) sb.realtime.setAuth(session.access_token);   // keep the live channel's login fresh
@@ -502,7 +526,7 @@ function ordersView() {
     ${list.length ? list.map(ticket).join('') : `<p class="empty">${empty}</p>`}</section>`;
   const done = S.orders.filter(o => ['picked_up', 'delivered', 'refunded'].includes(o.status));
   return `
-  ${notLiveBanner()}
+  ${installCard()}${notLiveBanner()}
   ${S.vendor.is_active && !S.vendor.is_open ? `<p class="banner warn">Your shop is paused. Buyers can’t order until you switch it back to Open.</p>` : ''}
   <div class="cols">
     ${col('New', by('paid'), 'No new orders. You’ll hear an alert when one arrives.')}
@@ -621,6 +645,7 @@ function render() {
 }
 function tick() {
   syncRing();
+  ScreenAwake.keep(!!S.vendorId);
   document.querySelectorAll('[data-deadline]').forEach(el => {
     const s = Math.round((+el.dataset.deadline - Date.now()) / 1000);
     el.textContent = s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'time’s up, refunding';
@@ -648,6 +673,8 @@ document.addEventListener('click', e => {
       if (v === 'menu') act(async () => { await loadMenu(); render(); });
       break;
     case 'toggleSound': S.sound = !S.sound; AlertSound.start(); render(); if (S.sound) AlertSound.once('update'); break;
+    case 'install': { const ev = installEvent; installEvent = null; ev?.prompt(); render(); break; }
+    case 'hideInstall': S.installHidden = true; try { localStorage.setItem('umakan.install-hidden', '1'); } catch {} render(); break;
     case 'allowSound': AlertSound.start(); break;   // the page redraws when the browser allows it
     case 'toggleOpen': act(async () => {
       await call(sb.rpc('vendor_set_open', { p_vendor: S.vendorId, p_open: !S.vendor.is_open }));
