@@ -42,11 +42,21 @@ const AlertSound = (() => {
     src.buffer = b; src.loop = loop; src.connect(ctx.destination); src.start();
     return src;
   }
-  function start(onChange) {
+  // Call with tapped = true from a tap: that is when a phone lets a page turn its sound on.
+  function start(onChange, tapped) {
     changed = onChange || changed;
     try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: ring even when switched to silent
       if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.onstatechange = () => changed(); }
-      if (!ready()) ctx.resume();
+      if (ready()) return;
+      const mine = ctx;
+      mine.resume().catch(() => {});
+      // After a phone call or a long sleep an iPhone may never resume the old one: make the next tap start afresh.
+      if (tapped) setTimeout(() => {
+        if (ctx !== mine || ready()) return;
+        mine.onstatechange = null; mine.close().catch(() => {});
+        ctx = null; ringing = null; changed();
+      }, 1000);
     } catch { /* no sound on this browser: ready() stays false and the page says so */ }
   }
   const once = kind => { if (ready() && !ringing) play(kind); };

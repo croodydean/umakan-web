@@ -64,6 +64,7 @@ p{margin:0}
 main{padding-bottom:60px}
 .banner{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:600;font-size:14px}
 .banner.warn{background:var(--warn-soft);color:var(--warn)}
+.gate .sheet{align-items:center;text-align:center;padding:28px 20px}
 .install{background:var(--app);border-radius:12px;padding:14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .install img{border-radius:10px;border:1px solid var(--line)} .install div{flex:1 1 200px} .install h2{font-size:15px;margin:0 0 2px}
 .linkbtn{background:none;border:0;padding:4px 0;font:inherit;color:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
@@ -231,11 +232,31 @@ async function act(fn, okMsg) {
 }
 
 /* ---------- Sound alert for new orders ---------- */
-document.addEventListener('click', () => AlertSound.start());
+document.addEventListener('click', () => AlertSound.start(null, true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.vendorId) AlertSound.start(); });   // back from another app
 // Ring until every new order is accepted or rejected, or its time is up. Called every second and on each redraw.
 const syncRing = () => AlertSound.ring(S.sound && AlertSound.waiting(S.orders, S.settings.vendor_accept_seconds, Date.now()));
 const soundBanner = () => !S.sound ? '<p class="banner warn" role="status">Sound is off. New orders won’t ring. <button class="linkbtn" data-act="toggleSound">Turn it on</button></p>'
-  : AlertSound.ready() ? '' : '<p class="banner warn" role="status">Your browser is blocking sound, so new orders won’t ring yet. <button class="linkbtn" data-act="allowSound">Tap to turn on sound</button></p>';
+  : '';
+/* Phones, iPhones above all, block sound until the page is tapped after each opening. So while it is blocked, one big
+   button covers the page: otherwise the first tap would be on Accept, and the order would have come in silently. */
+let blockedSince = 0, gateShown = false;
+const needsTap = () => !!S.vendor && S.sound && !AlertSound.ready();
+const gateView = () => {
+  gateShown = needsTap() && blockedSince > 0 && Date.now() - blockedSince > 1000;   // a browser that allows sound needs a moment
+  if (!gateShown) return '';
+  const n = S.orders.filter(o => o.status === 'paid').length;
+  return `<div class="sheet-bg gate"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gate-t">
+    <img src="icon-192.png" alt="" width="72" height="72">
+    <h2 id="gate-t">${n ? (n === 1 ? 'A new order is waiting' : n + ' new orders are waiting') : 'Ready for orders?'}</h2>
+    <p>Your phone keeps UMakan silent until you tap. Tap once each time you open the app, and turn the volume up.</p>
+    <button class="btn navy block" data-act="allowSound">Start taking orders</button>
+    <button class="link" data-act="toggleSound">Continue without sound</button></div></div>`;
+};
+function checkGate() {
+  if (!needsTap()) blockedSince = 0; else blockedSince ||= Date.now();
+  if (gateShown !== (needsTap() && Date.now() - blockedSince > 1000)) render();
+}
 /* ---------- Install on the phone's home screen ---------- */
 let installEvent = null;   // Chrome's own install prompt, when it offers one
 const readFlag = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -297,7 +318,7 @@ function reloadOrdersSoon() {
 /* ---------- Live channel ---------- */
 let chan = null;
 function subscribe() {
-  AlertSound.start(() => { render(); if (S.sound && S.vendorId) AlertSound.once('update'); });
+  AlertSound.start(() => { syncRing(); checkGate(); render(); if (S.sound && S.vendorId) AlertSound.once('update'); });
   if (chan) sb.removeChannel(chan);
   S.live = 'connecting';
   chan = sb.channel('vendor:' + S.vendorId, { config: { private: true } })
@@ -627,7 +648,7 @@ function view() {
   if (!S.account) return authView();
   if (!S.vendor) return applyView();
   const body = { orders: ordersView, menu: menuView, today: todayView, ratings: ratingsView }[S.tab]();
-  return `${headerView()}<main class="wrap">${tabsView()}${soundBanner()}${body}</main>${sheetView()}`;
+  return `${headerView()}<main class="wrap">${tabsView()}${soundBanner()}${body}</main>${sheetView()}${gateView()}`;
 }
 
 // Re-render without losing what the person is typing.
@@ -644,7 +665,7 @@ function render() {
   }
 }
 function tick() {
-  syncRing();
+  syncRing(); checkGate();
   ScreenAwake.keep(!!S.vendorId);
   document.querySelectorAll('[data-deadline]').forEach(el => {
     const s = Math.round((+el.dataset.deadline - Date.now()) / 1000);
@@ -675,7 +696,7 @@ document.addEventListener('click', e => {
     case 'toggleSound': S.sound = !S.sound; AlertSound.start(); render(); if (S.sound) AlertSound.once('update'); break;
     case 'install': { const ev = installEvent; installEvent = null; ev?.prompt(); render(); break; }
     case 'hideInstall': S.installHidden = true; try { localStorage.setItem('umakan.install-hidden', '1'); } catch {} render(); break;
-    case 'allowSound': AlertSound.start(); break;   // the page redraws when the browser allows it
+    case 'allowSound': AlertSound.start(null, true); break;   // the page redraws when the browser allows it
     case 'toggleOpen': act(async () => {
       await call(sb.rpc('vendor_set_open', { p_vendor: S.vendorId, p_open: !S.vendor.is_open }));
       await loadVendor(); render();
