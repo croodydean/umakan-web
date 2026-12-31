@@ -143,6 +143,7 @@ a.btn{text-decoration:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="menu-options.js"></script>
 <script>
 /* UMakan vendor console, connected to the Supabase backend.
    Reads: my_account(), vendors, platform_settings, vendor_orders, order_lines, menu_items, vendor_reviews.
@@ -245,7 +246,7 @@ async function loadVendor() {
 async function loadOrders() {
   const since = startOfToday().toISOString();
   const rows = await call(sb.from('vendor_orders').select('*').eq('vendor_id', S.vendorId)
-    .or(`paid_at.gte."${since}",status.in.(paid,preparing,ready,picked_up)`)
+    .or(`paid_at.gte."${since}",refunded_at.gte."${since}",status.in.(paid,preparing,ready,picked_up)`)
     .order('paid_at', { ascending: false }));
   const lines = {};
   if (rows.length) {
@@ -256,10 +257,14 @@ async function loadOrders() {
   const wasNew = new Set((S.orders || []).filter(o => o.status === 'paid').map(o => o.id));
   rows.filter(o => wasNew.has(o.id) && o.status === 'refunded' && o.cancel_reason === 'buyer_cancelled')
     .forEach(o => toast(`#${orderNo(o)} was cancelled by the buyer. You don’t need to make it.`));
+  // No rider came for an order we were making: stop cooking, UMakan still pays.
+  const wasMaking = new Set((S.orders || []).filter(o => ['preparing', 'ready'].includes(o.status)).map(o => o.id));
+  rows.filter(o => wasMaking.has(o.id) && o.status === 'refunded' && Number(o.shop_compensation) > 0)
+    .forEach(o => toast(`#${orderNo(o)} was cancelled: no rider was free. UMakan pays you ${fmt(o.shop_compensation)}, so stop making it.`));
   S.orders = rows; S.lines = lines;
 }
 async function loadMenu() {
-  S.menu = await call(sb.from('menu_items').select('id,name,section,price,is_available,sort_order')
+  S.menu = await call(sb.from('menu_items').select('id,name,section,price,is_available,sort_order,options')
     .eq('vendor_id', S.vendorId).is('deleted_at', null).order('section').order('sort_order').order('name'));
 }
 async function loadReviews() {
@@ -512,7 +517,7 @@ function ordersView() {
   </div>
   ${done.length ? `<section class="earlier"><div class="sect"><h2>Earlier today</h2></div>
     ${done.map(o => `<div class="li"><b class="num">#${orderNo(o)}</b><span class="small muted desc">${esc(o.buyer_name)} · ${(S.lines[o.id] || []).map(l => l.qty + ' × ' + esc(l.name)).join(', ')}</span>
-      <span class="small num">${o.status === 'refunded' ? (o.cancel_reason === 'buyer_cancelled' ? 'Buyer cancelled' : '') : fmt(o.vendor_payout)}</span>${pill(o.status)}</div>`).join('')}</section>` : ''}`;
+      <span class="small num">${o.status === 'refunded' ? (Number(o.shop_compensation) > 0 ? `No rider · you’re paid ${fmt(o.shop_compensation)}` : o.cancel_reason === 'buyer_cancelled' ? 'Buyer cancelled' : '') : fmt(o.vendor_payout)}</span>${pill(o.status)}</div>`).join('')}</section>` : ''}`;
 }
 
 function menuView() {
@@ -523,6 +528,7 @@ function menuView() {
     <span class="small muted num listed">You receive ${fmt(receives(it.price))} · buyers pay ${fmt(buyerPays(it.price))}${it.is_available ? '' : ' · sold out'}</span>
     <button class="switch" role="switch" aria-checked="${it.is_available}" aria-label="${esc(it.name)} available today" data-act="toggleItem" data-v="${it.id}"></button>
     <button class="iconbtn del" data-act="removeItem" data-v="${it.id}" aria-label="Remove ${esc(it.name)}">×</button>
+    ${MenuOptions.button(it)}
   </div>`;
   const sec = (t, arr) => `<div class="sect"><h2>${t}</h2><span class="small muted">${arr.length} item${arr.length === 1 ? '' : 's'}</span></div>
     ${arr.map(row).join('') || '<p class="empty" style="padding:8px 16px 16px">No items yet.</p>'}`;
@@ -546,16 +552,18 @@ function menuView() {
 function todayView() {
   const since = startOfToday();
   const done = S.orders.filter(o => o.status === 'delivered' && new Date(o.delivered_at) >= since);
-  const refunded = S.orders.filter(o => o.status === 'refunded' && new Date(o.refunded_at) >= since);
+  const back = S.orders.filter(o => o.status === 'refunded' && new Date(o.refunded_at) >= since);
+  const noRider = back.filter(o => Number(o.shop_compensation) > 0), refunded = back.filter(o => !(Number(o.shop_compensation) > 0));
+  const comp = noRider.reduce((a, o) => a + Number(o.shop_compensation), 0);   // UMakan pays the shop when no rider came
   const sum = k => done.reduce((a, o) => a + Number(o[k]), 0);
   return `
   <div class="kpis">
     <div class="kpi"><span class="v num">${done.length}</span><span class="k">Delivered today</span></div>
     <div class="kpi"><span class="v num">${fmt(sum('sales'))}</span><span class="k">Sales at your prices</span></div>
     <div class="kpi"><span class="v num">−${fmt(sum('umakan_charge'))}</span><span class="k">UMakan ${Math.round(S.settings.vendor_rate * 100)}% charge</span></div>
-    <div class="kpi"><span class="v num">${fmt(sum('vendor_payout'))}</span><span class="k">Your payout</span></div>
+    <div class="kpi"><span class="v num">${fmt(sum('vendor_payout') + comp)}</span><span class="k">Your payout</span></div>
   </div>
-  <p class="small muted" style="margin-top:12px">${refunded.length ? `${refunded.length} order${refunded.length === 1 ? ' was' : 's were'} refunded today and ${refunded.length === 1 ? 'isn’t' : 'aren’t'} counted. ` : ''}Payouts go to your bank account weekly after UMakan checks them against the payment gateway.</p>`;
+  <p class="small muted" style="margin-top:12px">${noRider.length ? `Includes ${fmt(comp)} for ${noRider.length} order${noRider.length === 1 ? '' : 's'} no rider could deliver. ` : ''}${refunded.length ? `${refunded.length} order${refunded.length === 1 ? ' was' : 's were'} refunded today and ${refunded.length === 1 ? 'isn’t' : 'aren’t'} counted. ` : ''}Payouts go to your bank account weekly after UMakan checks them against the payment gateway.</p>`;
 }
 
 function ratingsView() {
@@ -584,6 +592,7 @@ function sheetView() {
       <button class="btn danger block" type="submit">Reject and refund</button>
       <button class="btn ghost block" type="button" data-act="closeSheet">Keep the order</button></form></div>`;
   }
+  if (s.kind === 'options') return MenuOptions.sheet(s, S.menu.find(x => x.id === s.id)?.name);
   if (s.kind === 'remove') {
     const it = S.menu.find(x => x.id === s.id);
     return `<div class="sheet-bg" data-act="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" data-stop="1">
@@ -607,7 +616,9 @@ function view() {
 function render() {
   const a = document.activeElement, id = a && a.id, val = a && 'value' in a ? a.value : null;
   let sel = null; try { sel = [a.selectionStart, a.selectionEnd]; } catch {}
+  const top = document.querySelector('.sheet-bg')?.scrollTop;   // a long sheet stays where it was
   app.innerHTML = view();
+  if (top) { const sh = document.querySelector('.sheet-bg'); if (sh) sh.scrollTop = top; }
   tick();
   if (id) {
     const el = document.getElementById(id);
@@ -660,10 +671,14 @@ document.addEventListener('click', e => {
     case 'removeYes': { const it = S.menu.find(x => x.id === v); S.sheet = null; act(async () => {
       await call(sb.from('menu_items').update({ deleted_at: new Date().toISOString() }).eq('id', v)); await loadMenu(); render();
     }, `${it?.name} removed from your menu`); break; }
+    case 'options': { const it = S.menu.find(x => x.id === v); S.sheet = { kind: 'options', id: v, form: MenuOptions.toForm(it.options), err: '' };
+      if (!S.sheet.form.length) MenuOptions.edit(S.sheet.form, 'addGroup');
+      render(); document.getElementById('f-opt-g-0')?.focus(); break; }
     case 'closeSheet': S.sheet = null; render(); break;
     case 'signout': act(async () => { await sb.auth.signOut(); teardown(); render(); }); break;
   }
 });
+MenuOptions.listen(() => S.sheet?.kind === 'options' ? S.sheet.form : null, () => render());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); } });
 
 document.addEventListener('change', e => {
@@ -752,6 +767,16 @@ document.addEventListener('submit', async e => {
       document.activeElement?.blur();   // otherwise render() puts the old typed value back
       await loadMenu(); render(); toast(`${name} added at ${fmt(price)}`);
     } catch (err) { n.err = friendly(err); render(); }
+  }
+  if (f === 'options') {
+    const s = S.sheet, it = S.menu.find(x => x.id === s.id), r = MenuOptions.fromForm(s.form);
+    if (r.error) { s.err = r.error; render(); document.querySelector('.sheet .err')?.scrollIntoView({ block: 'nearest' }); return; }
+    act(async () => {
+      await call(sb.from('menu_items').update({ options: r.options }).eq('id', s.id));
+      if (S.sheet === s) S.sheet = null;
+      await loadMenu(); render();
+    }, r.options.length ? `Options saved for ${it?.name}` : `${it?.name} has no options now`);
+    return;
   }
   if (f === 'reject') {
     const id = S.sheet.id, reason = new FormData(e.target).get('reason');

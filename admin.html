@@ -168,6 +168,7 @@ tr.faded td{color:var(--faint)}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="menu-options.js"></script>
 <script>
 /* UMakan ops (admin) page, connected to the Supabase backend.
    Reads: my_account(), admin_orders, order_lines, order_events, payments, runners, vendors, platform_settings, refunds,
@@ -196,6 +197,7 @@ const S = {
   shopId: null, shopForm: null, shopMenu: [],   // shop editor (tab 'shop')
   newItem: { name: '', price: '', section: 'food', err: '' },
   bonuses: [],                 // rider bonuses earned today (runner_bonuses)
+  noRiderForm: {},   // no-rider times being typed, until saved
   feeForm: null, feeLog: [],   // Fees tab: the form as typed (percent and RM strings), recent changes
   drops: [], dropForm: null, distShop: null, dists: [],   // Locations tab: every location, the add/edit form, the shop picked for distances
   sheet: null,          // { kind: 'order', id, detail } | { kind: 'confirm', ... }
@@ -242,6 +244,7 @@ function refundDue(from) {
 }
 // cancel_reason codes in words; anything else is an admin's own refund reason.
 const REASON = { buyer_cancelled: 'The buyer cancelled before the shop accepted', vendor_rejected: 'The shop rejected it', vendor_no_response: 'The shop didn’t respond in time',
+  no_rider: 'No rider took it',
   payment_failed: 'The payment failed', payment_timeout: 'Not paid in time' };
 const pill = st => `<span class="pill p-${st}">${STATUS[st] || esc(st)}</span>`;
 const stars = (sum, n) => n ? `<span class="st">★</span> <span class="num">${(sum / n).toFixed(1)}</span> <span class="small faint num">(${n})</span>` : '<span class="faint small">No ratings</span>';
@@ -277,7 +280,7 @@ async function act(fn, okMsg) {
 async function loadOrders() {
   const since = startOfToday().toISOString();
   S.orders = await call(sb.from('admin_orders').select('*')
-    .or(`created_at.gte."${since}",status.in.(${ACTIVE.join(',')})`)
+    .or(`created_at.gte."${since}",refunded_at.gte."${since}",status.in.(${ACTIVE.join(',')})`)
     .order('created_at', { ascending: false }));
   S.bonuses = await call(sb.from('runner_bonuses').select('runner_id,milestone,amount,created_at').gte('created_at', since).order('created_at'));
 }
@@ -313,7 +316,7 @@ async function loadApplications() {
   S.applications = await call(sb.from('vendor_applications').select('*').order('created_at', { ascending: false }).limit(200));
 }
 async function loadShopMenu() {
-  S.shopMenu = await call(sb.from('menu_items').select('id,name,section,price,is_available,sort_order')
+  S.shopMenu = await call(sb.from('menu_items').select('id,name,section,price,is_available,sort_order,options')
     .eq('vendor_id', S.shopId).is('deleted_at', null).order('section').order('sort_order').order('name'));
 }
 async function openShop(id) {
@@ -505,8 +508,8 @@ function stuckAlerts() {
     const v = esc(o.vendor_name);
     if (o.status === 'paid' && now - new Date(o.paid_at) > acceptMs * 0.66)
       out.push([o, `#${orderNo(o)}: ${v} hasn’t accepted after ${ago(o.paid_at)}. It refunds automatically at ${Math.round(acceptMs / 60000)} min.`]);
-    if (['preparing', 'ready'].includes(o.status) && !o.runner_id && now - new Date(o.accepted_at) > 10 * 60000)
-      out.push([o, `#${orderNo(o)}: no runner has taken this job for ${ago(o.accepted_at)}.`]);
+    if (['preparing', 'ready'].includes(o.status) && !o.runner_id && now - new Date(o.accepted_at) > S.settings.no_rider_offer_min * 60000)
+      out.push([o, `#${orderNo(o)}: no runner has taken this job for ${ago(o.accepted_at)}.${now - new Date(o.accepted_at) < 86400000 ? ` It refunds automatically at ${S.settings.no_rider_refund_min} min.` : ''}`]);
     if (o.status === 'ready' && now - new Date(o.ready_at) > 15 * 60000)
       out.push([o, `#${orderNo(o)}: food has been waiting at ${v} for ${ago(o.ready_at)}.`]);
     if (o.status === 'picked_up' && now - new Date(o.picked_up_at) > 30 * 60000)
@@ -551,6 +554,9 @@ function liveView() {
 
 function moneyView() {
   const done = S.orders.filter(o => o.status === 'delivered' && isToday(o.delivered_at));
+  // No rider came: the buyer was refunded, and UMakan pays the shop (orders.shop_compensation).
+  const noRider = S.orders.filter(o => o.status === 'refunded' && Number(o.shop_compensation) > 0 && isToday(o.refunded_at));
+  const comp = r2(noRider.reduce((a, o) => a + Number(o.shop_compensation), 0));
   const T = f => r2(done.reduce((a, o) => a + Number(f(o)), 0));
   // Item refunds (the order stays delivered): the buyer gets some back, the shop and UMakan give up their parts.
   const RF = (id, k) => r2(S.itemRefunds.filter(x => !id || x.order_id === id).reduce((a, x) => a + Number(x[k]), 0));
@@ -558,12 +564,12 @@ function moneyView() {
   const pct = x => Math.round(Number(x) * 100) + '%';
   const s = S.settings;
   const bonus = r2(S.bonuses.reduce((a, b) => a + Number(b.amount), 0));
-  const net = r2(T(o => o.platform_take - gateway(o)) - bonus - RF(null, 'platform_amount'));
+  const net = r2(T(o => o.platform_take - gateway(o)) - bonus - RF(null, 'platform_amount') - comp);
   const riderName = id => { const r = S.runners.find(x => x.user_id === id); return r ? (r.short_name || r.full_name) : 'A rider'; };
   return `
   <div class="kpis">
     <div class="kpi"><span class="v num">${fmt(r2(T(o => o.total) - RF(null, 'buyer_amount')))}</span><span class="k">Buyers paid (${done.length} delivered${S.itemRefunds.length ? ', less item refunds' : ''})</span></div>
-    <div class="kpi"><span class="v num">${fmt(r2(T(o => o.vendor_payout) - RF(null, 'vendor_amount')))}</span><span class="k">Owed to shops</span></div>
+    <div class="kpi"><span class="v num">${fmt(r2(T(o => o.vendor_payout) - RF(null, 'vendor_amount') + comp))}</span><span class="k">Owed to shops${comp ? ' (incl. no rider)' : ''}</span></div>
     <div class="kpi"><span class="v num">${fmt(r2(T(o => o.runner_payout) + bonus))}</span><span class="k">Owed to runners${bonus ? ' (incl. bonuses)' : ''}</span></div>
     <div class="kpi"><span class="v num">${fmt(net)}</span><span class="k">UMakan net, to the fee fund</span></div>
   </div>
@@ -578,10 +584,11 @@ function moneyView() {
       ${line('Payment gateway fees', '−' + fmt(T(gateway)))}
       ${line(`Rider bonuses (${fmt(s.bonus_amount)} every ${s.bonus_every} deliveries a month)`, '−' + fmt(bonus))}
       ${S.itemRefunds.length ? line(`Item refunds: ${fmt(RF(null, 'buyer_amount'))} back to buyers, of which the shops give up ${fmt(RF(null, 'vendor_amount'))} and UMakan`, '−' + fmt(RF(null, 'platform_amount'))) : ''}
+      ${comp ? line(`Paid to shops when no rider came (${noRider.length} order${noRider.length === 1 ? '' : 's'})`, '−' + fmt(comp)) : ''}
       ${line('UMakan net, to the student fee fund', fmt(net), 'tot')}
     </div>
     ${S.bonuses.length ? `<p class="small" style="margin-top:10px">Bonuses today: ${S.bonuses.map(b => `${esc(riderName(b.runner_id))} reached ${b.milestone} deliveries this month (${fmt(b.amount)})`).join('; ')}.</p>` : ''}
-    <p class="small faint" style="margin-top:10px">Gateway fees are estimated at ${GATEWAY_EST * 100}% until the payment gateway reports the real fee (Phase 6). Refunded orders aren’t counted; item refunds are taken off their order.</p>
+    <p class="small faint" style="margin-top:10px">Gateway fees are estimated at ${GATEWAY_EST * 100}% until the payment gateway reports the real fee (Phase 6). Refunded orders aren’t counted, except what UMakan pays the shop when no rider came; item refunds are taken off their order.</p>
   </section>
   <section class="panel"><div class="panel-h"><h2>By order</h2></div>
     ${done.length ? `<div class="tablewrap"><table>
@@ -640,11 +647,11 @@ function periodKpis(t) {
   return `<div class="kpis six">
     <div class="kpi"><span class="v num">${t.delivered}</span><span class="k">Orders delivered</span></div>
     <div class="kpi"><span class="v num">${fmt(t.buyer_paid)}</span><span class="k">Buyers paid${Number(t.refund_shop) + Number(t.refund_umakan) ? ' (less item refunds)' : ''}</span></div>
-    <div class="kpi"><span class="v num">${fmt(t.shop)}</span><span class="k">Shops earned</span></div>
+    <div class="kpi"><span class="v num">${fmt(t.shop)}</span><span class="k">Shops earned${Number(t.no_rider) ? ` (incl. ${fmt(t.no_rider)} when no rider came)` : ''}</span></div>
     <div class="kpi"><span class="v num">${fmt(r2(Number(t.runner) + Number(t.bonus)))}</span><span class="k">Riders earned${Number(t.bonus) ? ` (incl. ${fmt(t.bonus)} bonuses)` : ''}</span></div>
     <div class="kpi"><span class="v num">${fmt(t.refunds)}</span><span class="k">Refunds to buyers</span></div>
     <div class="kpi"><span class="v num">${fmt(t.net)}</span><span class="k">UMakan net, to the fee fund</span></div>
-  </div>`;
+  </div>${Number(t.no_rider) ? `<p class="small muted" style="margin:8px 0 0">Paid to shops when no rider came: <b class="num">${fmt(t.no_rider)}</b>, already taken off UMakan net.</p>` : ''}`;
 }
 
 // One table description, used for the page and the CSV: [heading, value, kind] where kind is 'rm', 'n' or text.
@@ -658,7 +665,7 @@ function histTable(view, d) {
     ['Refunds', r => r.refunds, 'rm']] };
   return { rows: d.orders, id: r => r.id, cols: [['Order', r => 'UM-' + r.order_no], ['Day', r => r.day], ['Shop', r => r.vendor_name], ['Rider', r => r.runner_name || ''],
     ['Buyer', r => r.buyer_name], ['Status', r => STATUS[r.status] || r.status], ['Buyer paid', r => r.buyer_paid, 'rm'], ['Shop', r => r.shop, 'rm'],
-    ['Rider pay', r => r.runner, 'rm'], ['Gateway', r => r.gateway, 'rm'], ['Refunds', r => r.refunds, 'rm'], ['UMakan net', r => r.net, 'rm']] };
+    ['Rider pay', r => r.runner, 'rm'], ['Gateway', r => r.gateway, 'rm'], ['Refunds', r => r.refunds, 'rm'], ['No rider, shop paid', r => r.no_rider, 'rm'], ['UMakan net', r => r.net, 'rm']] };
 }
 const HIST_SHOWN = 300;   // rows drawn on the page; the CSV has them all
 
@@ -690,7 +697,7 @@ function historyView() {
       <button class="btn ghost" data-act="csv" ${d ? '' : 'disabled'}>Download CSV</button></div>
     ${d ? table : `<p class="empty">${H.busy ? 'Loading…' : 'Choose a period.'}</p>`}
   </section>
-  <p class="small faint" style="margin-top:10px">An order counts on the day it was delivered (or refunded or cancelled), in Malaysia time. Money counts only delivered orders; item refunds are taken off their order and full refunds show under Refunds. Gateway fees are the real fee where the gateway reported one, otherwise an estimate of ${GATEWAY_EST * 100}%.</p>`;
+  <p class="small faint" style="margin-top:10px">An order counts on the day it was delivered (or refunded or cancelled), in Malaysia time. Money counts only delivered orders, plus what UMakan pays the shop when no rider came; item refunds are taken off their order and full refunds show under Refunds. Gateway fees are the real fee where the gateway reported one, otherwise an estimate of ${GATEWAY_EST * 100}%.</p>`;
 }
 
 // The visible table as a CSV file, built here (nothing is stored on the server).
@@ -780,7 +787,8 @@ const BONUS_FIELDS = [
 // UMakan's share of delivery can be a fixed amount instead of rider_rate; the type is S.feeForm.delivery_share_mode.
 const SHARE_FIELDS = [['delivery_share_fixed', 'UMakan share (fixed)', 'Taken from each delivery fee; the rider keeps the rest', 'rm']];
 const ALL_FEE_FIELDS = [...FEE_FIELDS, ...SVC_FIELDS, ...BONUS_FIELDS, ...SHARE_FIELDS];
-const FEE_LABEL = Object.fromEntries([...ALL_FEE_FIELDS.map(([k, l]) => [k, l]), ['weather_mode', 'Weather mode'], ['buyer_rate', 'Buyer fee (old % on items)'], ['delivery_share_mode', 'UMakan share of delivery: type'], ['support_refund_cap', 'Customer service refund limit']]);
+const FEE_LABEL = Object.fromEntries([...ALL_FEE_FIELDS.map(([k, l]) => [k, l]), ['weather_mode', 'Weather mode'], ['buyer_rate', 'Buyer fee (old % on items)'], ['delivery_share_mode', 'UMakan share of delivery: type'], ['support_refund_cap', 'Customer service refund limit'],
+  ['no_rider_nudge_min', 'No rider: alert riders again'], ['no_rider_offer_min', 'No rider: offer the buyer a refund'], ['no_rider_refund_min', 'No rider: refund automatically']]);
 const isPct = k => k.endsWith('_rate') || k.startsWith('svc_rate');
 const feeFormFrom = s => ({ delivery_share_mode: s.delivery_share_mode, ...Object.fromEntries(ALL_FEE_FIELDS.map(([k, , , kind]) =>
   [k, kind === 'pct' ? String(r2(Number(s[k]) * 100)) : kind === 'count' ? String(s[k]) : Number(s[k]).toFixed(2)])) });
@@ -825,6 +833,7 @@ function feeExample(f) {
 function feeLogValue(k, x) {
   if (x == null) return '–';
   if (k === 'weather_mode') return Number(x) ? 'on' : 'off';
+  if (k.startsWith('no_rider_')) return Math.round(Number(x)) + ' min';
   if (k === 'bonus_every') return String(Math.round(Number(x)));
   if (k === 'delivery_share_mode') return Number(x) ? 'fixed amount' : 'percentage';
   return isPct(k) ? r2(Number(x) * 100) + '%' : fmt(x);
@@ -873,6 +882,14 @@ function feesView() {
     <p class="small muted" style="margin:4px 0 10px">Customer service refunds up to this amount on their own. Anything larger waits for a partner to approve it in the Help tab.</p>
     <div class="row" style="flex-wrap:wrap"><label class="input" style="max-width:200px"><span class="small muted">RM</span><input id="f-cap" class="num" type="number" inputmode="decimal" min="0" max="1000" step="1" value="${Number(S.settings.support_refund_cap).toFixed(2)}" aria-label="Refund limit in ringgit"></label>
       <button class="btn" type="submit">Save limit</button></div>
+  </form>
+  <form class="panel" data-form="norider" style="padding:16px" novalidate>
+    <h2>When no rider takes an order</h2>
+    <p class="small muted" style="margin:4px 0 10px">Minutes after the shop accepts. If it ends in a refund, UMakan pays the shop its normal payout.</p>
+    <div class="row" style="flex-wrap:wrap;align-items:flex-end">
+      ${[['nudge', 'Alert riders again'], ['offer', 'Offer the buyer a refund'], ['refund', 'Refund automatically']].map(([k, l]) => `<label class="field" style="max-width:190px"><span class="small">${l}</span>
+        <span class="input"><input id="f-nr-${k}" class="num" type="number" inputmode="numeric" min="1" max="120" step="1" value="${esc(S.noRiderForm[k] ?? S.settings['no_rider_' + k + '_min'])}"><span class="small muted">min</span></span></label>`).join('')}
+      <button class="btn" type="submit">Save times</button></div>
   </form>
   <section class="panel"><div class="panel-h"><h2>Recent changes</h2><span class="small muted">Fee and weather mode changes, newest first</span></div>
     ${S.feeLog.length ? `<div class="tablewrap"><table>
@@ -1057,6 +1074,7 @@ function shopView() {
     <span class="small muted num prices">Shop receives ${fmt(receives(it.price))} · buyer pays ${fmt(buyer(it.price))}${it.is_available ? '' : ' · <b style="color:var(--warn)">sold out</b>'}</span>
     <button class="switch green" role="switch" aria-checked="${it.is_available}" aria-label="${esc(it.name)} available" data-act="toggleItem" data-v="${it.id}"></button>
     <button class="iconbtn del" data-act="removeItem" data-v="${it.id}" aria-label="Remove ${esc(it.name)}">×</button>
+    ${MenuOptions.button(it)}
   </div>`;
   const sec = (t, arr) => `<div class="panel-h" style="border-top:1px solid var(--line)"><h2>${t}</h2><span class="small muted">${arr.length} item${arr.length === 1 ? '' : 's'}</span></div>
     ${arr.map(row).join('') || '<p class="empty">No items yet.</p>'}`;
@@ -1127,7 +1145,7 @@ function orderSheet() {
         <h3 style="margin-top:16px">Timeline</h3>
         <ul class="timeline">${d.events.map(e => `<li><span class="dot"></span><span class="num small" style="width:64px">${hhmm(e.created_at)}</span>${pill(e.to_status)}${e.note ? `<span class="small muted">${esc(e.note)}</span>` : ''}</li>`).join('')}</ul></div>
       <div>${!isSuper() ? (o.status === 'refunded' ? `<h3>Refund</h3><p class="small">Refunded in full. <b>Send it back by ${refundDue(o.refunded_at)}</b>.</p>` : '') : `<h3>Money split</h3>${['refunded', 'cancelled'].includes(o.status)
-        ? `<p class="small">${o.status === 'refunded' ? `Refunded in full: the buyer gets ${fmt(o.total)} back and nobody is paid for this order. <b>Send it back by ${refundDue(o.refunded_at)}</b> (${REFUND_DAYS} working days, Mon–Fri; a public holiday in between moves this one day later). Sending the money back through the payment gateway comes with Phase 6.` : 'Never paid, so there is nothing to split.'}</p>`
+        ? `<p class="small">${o.status === 'refunded' ? `Refunded in full: the buyer gets ${fmt(o.total)} back${Number(o.shop_compensation) > 0 ? `. No rider came, so UMakan pays the shop ${fmt(o.shop_compensation)}.` : ' and nobody is paid for this order.'} <b>Send it back by ${refundDue(o.refunded_at)}</b> (${REFUND_DAYS} working days, Mon–Fri; a public holiday in between moves this one day later). Sending the money back through the payment gateway comes with Phase 6.` : 'Never paid, so there is nothing to split.'}</p>`
         : `<div class="split">
         ${line('Shop receives', fmt(o.vendor_payout))}
         ${line('Runner receives', fmt(o.runner_payout))}
@@ -1366,7 +1384,8 @@ function view() {
     .filter(([k]) => TABS_FOR[role()].includes(k));
   const body = { dash: dashView, history: historyView, live: role() === 'it_dev' ? itLiveView : liveView, money: moneyView, fees: feesView, locations: locationsView, runners: runnersView,
                  shops: shopsView, shop: shopView, apps: appsView, team: teamView, system: systemView, help: helpView }[S.tab]();
-  const sheet = S.sheet ? ({ order: orderSheet, rejectApp: rejectAppSheet, report: reportSheet, decline: declineSheet }[S.sheet.kind] || confirmSheet)() : '';
+  const sheet = S.sheet ? ({ order: orderSheet, rejectApp: rejectAppSheet, report: reportSheet, decline: declineSheet,
+    options: () => MenuOptions.sheet(S.sheet, S.shopMenu.find(x => x.id === S.sheet.id)?.name) }[S.sheet.kind] || confirmSheet)() : '';
   const current = S.tab === 'shop' ? 'shops' : S.tab;   // the shop editor sits under Shops
   return `${headerView()}<main class="wrap"><nav class="tabs" aria-label="Sections">${tabs.map(([k, l]) => `<button class="chip" data-act="tab" data-v="${k}" aria-pressed="${current === k}">${l}</button>`).join('')}</nav>${pushBanner()}${body}</main>${sheet}`;
 }
@@ -1392,7 +1411,9 @@ function followChat() {
 function render() {
   followChat();
   const a = document.activeElement, id = a && a.id, val = a && 'value' in a ? a.value : null;
+  const top = document.querySelector('.sheet-bg')?.scrollTop;   // a long sheet stays where it was
   app.innerHTML = view();
+  if (top) { const sh = document.querySelector('.sheet-bg'); if (sh) sh.scrollTop = top; }
   if (id) { const el = document.getElementById(id); if (el) { if (val !== null && el.value !== val) el.value = val; el.focus(); } }
 }
 // Times like "5 min" and the stuck alerts depend on the clock.
@@ -1445,7 +1466,7 @@ document.addEventListener('click', e => {
       if (v === 'runners') reloadSoon(['runners']);
       if (v === 'shops') reloadSoon(['vendors', 'orders']);
       if (v === 'apps') reloadSoon(['applications', 'vendors']);   // vendors: approved rows show the shop's current name
-      if (v === 'fees') { S.feeForm = feeFormFrom(S.settings); render(); reloadSoon(['settings', 'feelog']); }
+      if (v === 'fees') { S.noRiderForm = {}; S.feeForm = feeFormFrom(S.settings); render(); reloadSoon(['settings', 'feelog']); }
       if (v === 'team') reloadSoon(['team']);
       if (v === 'system') reloadSoon(['system']);
       if (v === 'locations') act(async () => { await Promise.all([loadVendors(), loadDrops(), loadSettings()]); await loadDists(); render(); });
@@ -1462,6 +1483,9 @@ document.addEventListener('click', e => {
       render(); break;
     }
     case 'refundDecline': S.sheet = { kind: 'decline', id: v }; render(); document.getElementById('f-decline')?.focus(); break;
+    case 'options': { const it = S.shopMenu.find(x => x.id === v); S.sheet = { kind: 'options', id: v, form: MenuOptions.toForm(it.options), err: '' };
+      if (!S.sheet.form.length) MenuOptions.edit(S.sheet.form, 'addGroup');
+      render(); document.getElementById('f-opt-g-0')?.focus(); break; }
     case 'closeSheet': S.sheet = null; render(); break;
     case 'weather': {
       const on = !S.settings.weather_mode;
@@ -1543,6 +1567,7 @@ document.addEventListener('input', e => {
   S.sheet.qty[id] = n;
   const out = document.getElementById('refund-amt'); if (out) out.textContent = fmt(refundPreview());
 });
+MenuOptions.listen(() => S.sheet?.kind === 'options' ? S.sheet.form : null, () => render());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); } });
 document.addEventListener('input', e => {
   const id = e.target.id, val = e.target.value;
@@ -1551,6 +1576,7 @@ document.addEventListener('input', e => {
   // Keep half-typed forms in state so a live refresh never wipes them.
   const shopField = { 'f-shop-name': 'name', 'f-shop-place': 'place', 'f-shop-category': 'category', 'f-shop-prepmin': 'prep_min', 'f-shop-prepmax': 'prep_max' }[id];
   if (shopField && S.shopForm) S.shopForm[shopField] = val;
+  if (id.startsWith('f-nr-')) S.noRiderForm[id.slice(5)] = val;
   if (e.target.dataset.fee && S.feeForm) {
     S.feeForm[e.target.dataset.fee] = val;
     const ex = document.getElementById('fee-example');
@@ -1800,6 +1826,24 @@ document.addEventListener('submit', async e => {
     const id = S.sheet.id, note = document.getElementById('f-decline').value.trim();
     if (note.length < 3) { toast('Give a reason. Customer service and the buyer see it.', true); return; }
     act(async () => { await call(sb.rpc('refund_decide', { p_refund: id, p_approve: false, p_note: note })); S.sheet = null; await loadHelp(); render(); }, 'Refund declined.');
+  }
+  if (f === 'options') {
+    const s = S.sheet, it = S.shopMenu.find(x => x.id === s.id), r = MenuOptions.fromForm(s.form);
+    if (r.error) { s.err = r.error; render(); document.querySelector('.sheet .err')?.scrollIntoView({ block: 'nearest' }); return; }
+    act(async () => {
+      await call(sb.from('menu_items').update({ options: r.options }).eq('id', s.id));
+      if (S.sheet === s) S.sheet = null;
+      await loadShopMenu(); render();
+    }, r.options.length ? `Options saved for ${it?.name}` : `${it?.name} has no options now`);
+    return;
+  }
+  if (f === 'norider') {
+    const [nudge, offer, refund] = ['nudge', 'offer', 'refund'].map(k => Number(document.getElementById('f-nr-' + k).value));
+    if (![nudge, offer, refund].every(Number.isInteger) || !(1 <= nudge && nudge < offer && offer < refund && refund <= 120)) {
+      toast('Put the times in order: alert riders, then offer a refund, then refund. Whole minutes, 1 to 120.', true); return;
+    }
+    act(async () => { await call(sb.rpc('admin_update_no_rider', { p_nudge: nudge, p_offer: offer, p_refund: refund })); S.noRiderForm = {}; await Promise.all([loadSettings(), loadFeeLog()]); render(); },
+        'No-rider times saved.');
   }
   if (f === 'cap') {
     const cap = Number(document.getElementById('f-cap').value);
