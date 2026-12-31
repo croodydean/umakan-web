@@ -757,7 +757,7 @@ document.addEventListener('submit', async e => {
     const { error } = await sb.auth.verifyOtp({ phone: '+60' + a.norm, token: a.code.trim(), type: 'sms' });
     a.busy = false;
     if (error) { a.err = 'That code doesn’t match or has expired. Check your SMS and try again.'; render(); return; }
-    unlockAudio();
+    AlertSound.start();
     await boot();
   }
   if (f === 'apply') {
