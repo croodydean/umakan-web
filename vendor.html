@@ -60,6 +60,7 @@ p{margin:0}
 main{padding-bottom:60px}
 .banner{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:600;font-size:14px}
 .banner.warn{background:var(--warn-soft);color:var(--warn)}
+.linkbtn{background:none;border:0;padding:4px 0;font:inherit;color:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 @media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
 .col{display:flex;flex-direction:column;gap:12px}
@@ -144,6 +145,7 @@ a.btn{text-decoration:none}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="menu-options.js"></script>
+<script src="alert-sound.js"></script>
 <script>
 /* UMakan vendor console, connected to the Supabase backend.
    Reads: my_account(), vendors, platform_settings, vendor_orders, order_lines, menu_items, vendor_reviews.
@@ -222,20 +224,11 @@ async function act(fn, okMsg) {
 }
 
 /* ---------- Sound alert for new orders ---------- */
-let actx;
-function unlockAudio() { try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }
-document.addEventListener('click', unlockAudio);
-function beep() {
-  if (!S.sound || !actx) return;
-  [0, 0.35, 0.7].forEach(t => {
-    const o = actx.createOscillator(), g = actx.createGain(), at = actx.currentTime + t;
-    o.type = 'sine'; o.frequency.value = 880;
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(0.4, at + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
-    o.connect(g).connect(actx.destination); o.start(at); o.stop(at + 0.3);
-  });
-}
+document.addEventListener('click', () => AlertSound.start());
+// Ring until every new order is accepted or rejected, or its time is up. Called every second and on each redraw.
+const syncRing = () => AlertSound.ring(S.sound && AlertSound.waiting(S.orders, S.settings.vendor_accept_seconds, Date.now()));
+const soundBanner = () => !S.sound ? '<p class="banner warn" role="status">Sound is off. New orders won’t ring. <button class="linkbtn" data-act="toggleSound">Turn it on</button></p>'
+  : AlertSound.ready() ? '' : '<p class="banner warn" role="status">Your browser is blocking sound, so new orders won’t ring yet. <button class="linkbtn" data-act="allowSound">Tap to turn on sound</button></p>';
 function updateTitle() { document.title = (S.unseen ? `(${S.unseen}) New order · ` : '') + 'UMakan Vendor'; }
 window.addEventListener('focus', () => { if (S.tab === 'orders') { S.unseen = 0; updateTitle(); } });
 
@@ -280,12 +273,13 @@ function reloadOrdersSoon() {
 /* ---------- Live channel ---------- */
 let chan = null;
 function subscribe() {
+  AlertSound.start(() => { render(); if (S.sound && S.vendorId) AlertSound.once('update'); });
   if (chan) sb.removeChannel(chan);
   S.live = 'connecting';
   chan = sb.channel('vendor:' + S.vendorId, { config: { private: true } })
     .on('broadcast', { event: '*' }, m => {
       if (m.event === 'new_order') {
-        S.unseen++; updateTitle(); beep();
+        S.unseen++; updateTitle(); if (S.sound) AlertSound.once('update');   // the ring starts once the order has loaded
         toast(`New order #UM-${m.payload.order_no}. Accept it within ${Math.round(S.settings.vendor_accept_seconds / 60)} minutes.`);
       }
       reloadOrdersSoon();
@@ -350,7 +344,7 @@ function teardown() {
   Object.assign(S, { account: null, vendorId: null, vendor: null, orders: [], lines: {}, menu: [], reviews: [], unseen: 0, sheet: null,
                      auth: { mode: 'login', step: 'phone', phone: '', code: '', norm: '', err: '', busy: false },
                      apply: { business: '', display: '', ssm: '', owner: '', location: '', category: '', other: '', agree: false, err: '', busy: false } });
-  updateTitle();
+  updateTitle(); syncRing();
 }
 sb.auth.onAuthStateChange((event, session) => {
   if (session) sb.realtime.setAuth(session.access_token);   // keep the live channel's login fresh
@@ -609,7 +603,7 @@ function view() {
   if (!S.account) return authView();
   if (!S.vendor) return applyView();
   const body = { orders: ordersView, menu: menuView, today: todayView, ratings: ratingsView }[S.tab]();
-  return `${headerView()}<main class="wrap">${tabsView()}${body}</main>${sheetView()}`;
+  return `${headerView()}<main class="wrap">${tabsView()}${soundBanner()}${body}</main>${sheetView()}`;
 }
 
 // Re-render without losing what the person is typing.
@@ -626,6 +620,7 @@ function render() {
   }
 }
 function tick() {
+  syncRing();
   document.querySelectorAll('[data-deadline]').forEach(el => {
     const s = Math.round((+el.dataset.deadline - Date.now()) / 1000);
     el.textContent = s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'time’s up, refunding';
@@ -652,7 +647,8 @@ document.addEventListener('click', e => {
       if (v === 'ratings') act(async () => { await Promise.all([loadReviews(), loadVendor()]); render(); });
       if (v === 'menu') act(async () => { await loadMenu(); render(); });
       break;
-    case 'toggleSound': S.sound = !S.sound; render(); if (S.sound) beep(); break;
+    case 'toggleSound': S.sound = !S.sound; AlertSound.start(); render(); if (S.sound) AlertSound.once('update'); break;
+    case 'allowSound': AlertSound.start(); break;   // the page redraws when the browser allows it
     case 'toggleOpen': act(async () => {
       await call(sb.rpc('vendor_set_open', { p_vendor: S.vendorId, p_open: !S.vendor.is_open }));
       await loadVendor(); render();
