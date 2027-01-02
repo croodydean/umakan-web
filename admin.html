@@ -201,6 +201,7 @@ const S = {
   bonuses: [],                 // rider bonuses earned today (runner_bonuses)
   noRiderForm: {},   // no-rider times being typed, until saved
   feeForm: null, feeLog: [],   // Fees tab: the form as typed (percent and RM strings), recent changes
+  campuses: [], campusSel: null, campusForm: null,   // Locations tab: every campus, the one being looked at, the add/edit form
   drops: [], dropForm: null, distShop: null, dists: [],   // Locations tab: every location, the add/edit form, the shop picked for distances
   buyers: null, buyerQuery: '',
   discounts: null, discForm: null,   // Discounts tab: { codes, log } and the add/edit form
@@ -310,7 +311,7 @@ async function loadReportDetail(id) {
   return { r, lines, help, delivery, refunds, photos: photos.map(p => p.signedUrl).filter(Boolean) };
 }
 async function loadRunners() {
-  S.runners = await call(sb.from('runners').select('user_id,full_name,short_name,matric_no,status,vehicle,plate_no,bank_name,bank_account,is_online,rating_sum,rating_count,created_at,approved_at')
+  S.runners = await call(sb.from('runners').select('user_id,full_name,short_name,matric_no,status,vehicle,plate_no,bank_name,bank_account,is_online,rating_sum,rating_count,created_at,approved_at,campus_id')
     .order('created_at', { ascending: false }));
 }
 async function loadBuyers() {
@@ -320,7 +321,7 @@ async function loadDiscounts() {
   S.discounts = await call(sb.rpc('admin_discounts'));
 }
 async function loadVendors() {
-  S.vendors = await call(sb.from('vendors').select('id,name,business_name,place,category,prep_min_minutes,prep_max_minutes,is_open,is_active,rating_sum,rating_count,lat,lng,ssm_number,owner_name').order('name'));
+  S.vendors = await call(sb.from('vendors').select('id,name,business_name,place,category,prep_min_minutes,prep_max_minutes,is_open,is_active,rating_sum,rating_count,lat,lng,ssm_number,owner_name,campus_id').order('name'));
 }
 async function loadApplications() {
   S.applications = await call(sb.from('vendor_applications').select('*').order('created_at', { ascending: false }).limit(200));
@@ -332,17 +333,24 @@ async function loadShopMenu() {
 async function openShop(id) {
   S.shopId = id; S.tab = 'shop'; S.newItem = { name: '', price: '', section: 'food', err: '' };
   const v = S.vendors.find(x => x.id === id);
-  S.shopForm = { name: v.name, place: v.place, category: v.category, prep_min: v.prep_min_minutes, prep_max: v.prep_max_minutes, err: '' };
+  S.shopForm = { name: v.name, place: v.place, category: v.category, prep_min: v.prep_min_minutes, prep_max: v.prep_max_minutes, campus: v.campus_id, err: '' };
   S.locForm = { lat: v.lat ?? '', lng: v.lng ?? '', err: '' };
   render();
   await act(async () => { await loadShopMenu(); render(); });
 }
+async function loadCampuses() {
+  S.campuses = await call(sb.from('campuses').select('id,name,lat,lng,is_active').order('created_at'));
+  if (!S.campuses.some(c => c.id === S.campusSel)) S.campusSel = S.campuses[0]?.id ?? null;
+}
+const campusName = id => S.campuses.find(c => c.id === id)?.name || '–';
+const campusOptions = cur => S.campuses.map(c => `<option value="${c.id}"${c.id === cur ? ' selected' : ''}>${esc(c.name)}${c.is_active ? '' : ' (not open)'}</option>`).join('');
 async function loadDrops() {
-  S.drops = await call(sb.from('drop_points').select('id,type,name,lat,lng,is_active,sort_order').order('sort_order'));
+  S.drops = await call(sb.from('drop_points').select('id,campus_id,type,name,lat,lng,is_active,sort_order').order('sort_order'));
 }
 async function loadDists() {
   S.dists = await call(sb.rpc('admin_distances'));
-  if (!S.vendors.some(v => v.id === S.distShop)) S.distShop = S.vendors[0]?.id ?? null;
+  const here = S.vendors.filter(v => v.campus_id === S.campusSel);
+  if (!here.some(v => v.id === S.distShop)) S.distShop = here[0]?.id ?? null;
 }
 async function loadFeeLog() {
   const rows = await call(sb.from('settings_changes').select('*').order('changed_at', { ascending: false }).limit(30));
@@ -437,7 +445,7 @@ async function boot() {
     S.email = (await sb.auth.getUser()).data?.user?.email || '';
     S.tab = (TABS_FOR[role()] || ['live'])[0];
     if (isSuper()) {
-      await Promise.all([loadOrders(), loadRunners(), loadVendors(), loadSettings(), loadApplications(), loadPush(), loadHelp()]);
+      await Promise.all([loadOrders(), loadRunners(), loadVendors(), loadCampuses(), loadSettings(), loadApplications(), loadPush(), loadHelp()]);
       await loadItemRefunds();
       subscribe();
       loadPeriod('dash');
@@ -924,15 +932,44 @@ const DROP_TYPES = [['hostel', 'Hostel'], ['faculty', 'Faculty'], ['ppum', 'PPUM
   ['rumah_kediaman_universiti', 'Rumah Kediaman Universiti'], ['rumah_kediaman_siswa', 'Rumah Kediaman Siswa'], ['canseleri', 'Canseleri'], ['other', 'Others']];
 const dropType = t => (DROP_TYPES.find(([k]) => k === t) || [t, t])[1];
 const km = n => n == null ? '–' : Number(n).toFixed(1) + ' km';
-const blankDrop = () => ({ id: null, name: '', type: 'hostel', lat: '', lng: '', active: true, err: '' });
+const blankCampus = () => ({ id: null, name: '', lat: '', lng: '', err: '' });
+const blankDrop = () => ({ id: null, campus: S.campusSel, name: '', type: 'hostel', lat: '', lng: '', active: true, err: '' });
+
+function campusesPanel() {
+  const f = S.campusForm || (S.campusForm = blankCampus()), n = (list, id, ok) => list.filter(x => x.campus_id === id && ok(x)).length;
+  return `
+  <section class="panel">
+    <div class="panel-h"><h2>Campuses</h2><span class="small muted">Shops, locations and riders belong to one campus. Orders never cross from one to another.</span></div>
+    <div class="tablewrap"><table>
+      <tr><th>Campus</th><th class="r">Locations shown</th><th class="r">Shops on app</th><th class="r">Riders</th><th>Buyers</th><th></th></tr>
+      ${S.campuses.map(c => `<tr${f.id === c.id ? ' class="editing"' : ''}>
+        <td class="wrap-cell"><b>${esc(c.name)}</b><br><a class="link small num" style="min-height:0" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}">Map pin ↗</a></td>
+        <td class="r num">${n(S.drops, c.id, d => d.is_active)}</td><td class="r num">${n(S.vendors, c.id, v => v.is_active)}</td><td class="r num">${n(S.runners, c.id, r => r.status === 'active')}</td>
+        <td>${pill(c.is_active ? 'on' : 'off').replace(STATUS.on, 'Open').replace(STATUS.off, 'Not open')}</td>
+        <td class="r"><button class="btn ghost" data-act="editCampus" data-v="${c.id}">Edit</button>
+          <button class="btn ${c.is_active ? 'danger' : 'ok'}" data-act="campusActive" data-v="${c.id}">${c.is_active ? 'Close' : 'Open'}</button></td></tr>`).join('')}
+    </table></div>
+    <form data-form="campus" novalidate id="campus-form" style="border-top:1px solid var(--line);padding-top:14px">
+      <div class="discform">
+        <div class="field"><label for="f-campus-name">${f.id ? 'Campus name' : 'Add a campus'}</label><div class="input"><input id="f-campus-name" data-campus="name" maxlength="80" placeholder="e.g. Universiti Sains Malaysia" value="${esc(f.name)}"></div></div>
+        <div class="field"><label for="f-campus-lat">Latitude</label><div class="input"><input id="f-campus-lat" data-campus="lat" class="num" inputmode="decimal" placeholder="5.3560" value="${esc(f.lat)}"></div></div>
+        <div class="field"><label for="f-campus-lng">Longitude</label><div class="input"><input id="f-campus-lng" data-campus="lng" class="num" inputmode="decimal" placeholder="100.3020" value="${esc(f.lng)}"></div></div>
+        <div class="btnrow"><button class="btn" type="submit">${f.id ? 'Save campus' : 'Add campus'}</button>${f.id ? '<button class="btn ghost" type="button" data-act="campusCancel">Cancel</button>' : ''}</div>
+      </div>
+      ${f.err ? `<p class="err" role="alert" style="padding:0 16px 14px">${esc(f.err)}</p>` : `<p class="small faint" style="padding:0 16px 14px">${f.id ? 'The pin is roughly the middle of the campus.' : 'A new campus starts closed. Add its locations and shops, then open it. You can paste both map numbers at once into Latitude.'}</p>`}
+    </form>
+  </section>
+  ${S.campuses.length > 1 ? `<div class="distpick field"><label for="f-campus-sel">Show locations at</label><div class="input"><select id="f-campus-sel">${campusOptions(S.campusSel)}</select></div></div>` : ''}`;
+}
 
 function locationsView() {
+  const campus = S.campuses.find(c => c.id === S.campusSel), drops = S.drops.filter(d => d.campus_id === S.campusSel), shops = S.vendors.filter(v => v.campus_id === S.campusSel);
   const f = S.dropForm || (S.dropForm = blankDrop());
   const editing = f.id ? S.drops.find(d => d.id === f.id) : null;
-  const shown = S.drops.filter(d => d.is_active).length;
-  const list = S.drops.length ? `<div class="tablewrap"><table>
+  const shown = drops.filter(d => d.is_active).length, noPin = drops.filter(d => d.lat == null).length;
+  const list = drops.length ? `<div class="tablewrap"><table>
       <tr><th>Location</th><th>Type</th><th>Map pin</th><th>Buyers</th><th></th></tr>
-      ${S.drops.map(d => `<tr${f.id === d.id ? ' class="editing"' : ''}>
+      ${drops.map(d => `<tr${f.id === d.id ? ' class="editing"' : ''}>
         <td class="wrap-cell"><b>${esc(d.name)}</b></td><td>${esc(dropType(d.type))}</td>
         <td>${d.lat == null ? '<b style="color:var(--warn)">Not set</b>' : `<a class="link num" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}">${Number(d.lat).toFixed(5)}, ${Number(d.lng).toFixed(5)} ↗</a>`}</td>
         <td>${pill(d.is_active ? 'on' : 'off').replace(STATUS.on, 'Shown').replace(STATUS.off, 'Hidden')}</td>
@@ -944,9 +981,9 @@ function locationsView() {
   const rows = S.dists.filter(r => r.vendor_id === S.distShop)
     .map(r => ({ ...r, drop: S.drops.find(d => d.id === r.drop_point_id) })).filter(r => r.drop)
     .sort((a, b) => (b.drop.is_active - a.drop.is_active) || (a.drop.sort_order - b.drop.sort_order));
-  const dist = !S.vendors.length ? '' : `
+  const dist = !shops.length ? '<p class="empty">No shops at this campus yet.</p>' : `
     <div class="distpick field"><label for="f-dist-shop">Shop</label>
-      <div class="input"><select id="f-dist-shop">${S.vendors.map(v => `<option value="${v.id}"${v.id === S.distShop ? ' selected' : ''}>${esc(v.name)}${v.is_active ? '' : ' (not on the app)'}</option>`).join('')}</select></div></div>
+      <div class="input"><select id="f-dist-shop">${shops.map(v => `<option value="${v.id}"${v.id === S.distShop ? ' selected' : ''}>${esc(v.name)}${v.is_active ? '' : ' (not on the app)'}</option>`).join('')}</select></div></div>
     ${shop && shop.lat == null ? `<p class="banner bad" style="margin:0 16px 12px">${esc(shop.name)} has no map pin yet, so only distances you type below can be used. Set its pin under Shops.</p>` : ''}
     ${rows.length ? `<div class="tablewrap"><table>
       <tr><th>To location</th><th class="r">Straight line</th><th class="r">Distance used</th><th class="r">Delivery fee</th><th></th></tr>
@@ -960,9 +997,10 @@ function locationsView() {
         <td>${r.set_km != null ? `<button class="link" data-act="distReset" data-v="${r.drop_point_id}">Use straight line</button>` : '<span class="small faint">Straight line</span>'}</td></tr>`).join('')}
     </table></div>` : '<p class="empty">Loading distances…</p>'}`;
 
-  return `
+  return `${campusesPanel()}
   <section class="panel">
-    <div class="panel-h"><h2>Delivery locations</h2><span class="small muted">${shown} shown to buyers. Buyers pick one of these when they order.</span></div>
+    <div class="panel-h"><h2>Delivery locations${S.campuses.length > 1 ? ' · ' + esc(campus?.name) : ''}</h2><span class="small muted">${shown} shown to buyers. The app picks the nearest one to the buyer.</span></div>
+    ${noPin ? `<p class="banner" style="margin:0 16px 12px">${noPin} location${noPin === 1 ? ' has' : 's have'} no map pin, so buyers there are offered a farther one. Tap Edit to add the pin.</p>` : ''}
     ${list}
   </section>
   <form class="panel" data-form="drop" novalidate id="drop-form">
@@ -973,12 +1011,13 @@ function locationsView() {
       <div class="field"><label for="f-drop-type">Type</label><div class="input"><select id="f-drop-type">${DROP_TYPES.map(([k, l]) => `<option value="${k}"${f.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="field"><label for="f-drop-lat">Latitude</label><div class="input"><input id="f-drop-lat" class="num" inputmode="decimal" placeholder="3.1209" value="${esc(f.lat)}"></div></div>
       <div class="field"><label for="f-drop-lng">Longitude</label><div class="input"><input id="f-drop-lng" class="num" inputmode="decimal" placeholder="101.6538" value="${esc(f.lng)}"></div></div>
+      ${S.campuses.length > 1 ? `<div class="field"><label for="f-drop-campus">Campus</label><div class="input"><select id="f-drop-campus">${campusOptions(f.campus)}</select></div></div>` : ''}
       <label class="check"><input id="f-drop-active" type="checkbox"${f.active ? ' checked' : ''}> Show to buyers</label>
       <div class="btnrow"><button class="btn" type="submit">${editing ? 'Save changes' : 'Add location'}</button>
         ${editing ? '<button class="btn ghost" type="button" data-act="dropCancel">Cancel</button>' : ''}</div>
     </div>
     <p class="small faint" style="padding:0 16px 14px">In Google Maps, right-click the exact handover spot and click the numbers at the top of the menu to copy them, then paste here. You can paste both at once into Latitude.
-      <a class="link" target="_blank" rel="noopener" href="https://www.google.com/maps/@3.1209,101.6538,16z">Open Universiti Malaya in Google Maps ↗</a></p>
+      <a class="link" target="_blank" rel="noopener" href="https://www.google.com/maps/@${campus?.lat ?? 3.1209},${campus?.lng ?? 101.6538},16z">Open ${esc(campus?.name || 'the map')} in Google Maps ↗</a></p>
     ${f.err ? `<p class="err" role="alert" style="padding:0 16px 14px">${esc(f.err)}</p>` : ''}
   </form>
   <section class="panel">
@@ -1098,10 +1137,10 @@ function runnersView() {
   ${pending ? `<p class="banner">${pending} runner application${pending === 1 ? ' is' : 's are'} waiting. Check the matric card before approving (photo upload comes in Phase 7).</p>` : ''}
   <section class="panel"><div class="panel-h"><h2>Runners</h2><span class="small muted num">${S.runners.length}</span></div>
     ${list.length ? `<div class="tablewrap"><table>
-      <tr><th>Name (locked)</th><th>Shown as</th><th>Matric no.</th><th>Status</th><th>Vehicle</th><th>Bank</th><th>Rating</th><th>Applied</th><th></th></tr>
+      <tr><th>Name (locked)</th><th>Shown as</th><th>Matric no.</th><th>Campus</th><th>Status</th><th>Vehicle</th><th>Bank</th><th>Rating</th><th>Applied</th><th></th></tr>
       ${list.map(r => `<tr>
         <td class="wrap-cell"><b>${esc(r.full_name)}</b>${r.status === 'active' ? `<br><span class="small ${r.is_online ? '' : 'faint'}">${r.is_online ? '● Online' : 'Offline'}</span>` : ''}</td>
-        <td>${esc(r.short_name)}</td><td class="num">${esc(r.matric_no)}</td><td>${pill(r.status)}</td>
+        <td>${esc(r.short_name)}</td><td class="num">${esc(r.matric_no)}</td><td class="wrap-cell">${S.campuses.length > 1 ? `<select data-runner-campus="${r.user_id}" aria-label="Campus of ${esc(r.full_name)}" style="font:inherit;padding:8px;border-radius:8px;max-width:200px">${campusOptions(r.campus_id)}</select>` : esc(campusName(r.campus_id))}</td><td>${pill(r.status)}</td>
         <td>${esc({ motorcycle: 'Motorcycle', bicycle: 'Bicycle', on_foot: 'On foot' }[r.vehicle])}${r.plate_no ? ` <span class="small muted">${esc(r.plate_no)}</span>` : ''}</td>
         <td>${r.bank_name ? `${esc(r.bank_name)} <span class="small muted num">•••• ${esc((r.bank_account || '').slice(-4))}</span>` : '<span class="faint">–</span>'}</td>
         <td>${stars(r.rating_sum, r.rating_count)}</td><td class="small muted">${day(r.created_at)}</td>
@@ -1117,7 +1156,7 @@ function shopsView() {
     <div class="tablewrap"><table>
       <tr><th>Shop</th><th>Category</th><th>Shop’s switch</th><th>On UMakan</th><th>Rating</th><th class="r">Delivered today</th><th></th></tr>
       ${S.vendors.map(v => `<tr>
-        <td><b>${esc(v.name)}</b><br><span class="small muted">${esc(v.place)}</span></td><td>${esc(v.category)}</td>
+        <td><b>${esc(v.name)}</b><br><span class="small muted">${esc(v.place)}${S.campuses.length > 1 ? ' · ' + esc(campusName(v.campus_id)) : ''}</span></td><td>${esc(v.category)}</td>
         <td>${v.is_open ? '<span class="small">Open</span>' : '<span class="small" style="color:var(--warn);font-weight:700">Paused</span>'}</td>
         <td>${pill(v.is_active ? 'on' : 'off')}</td><td>${stars(v.rating_sum, v.rating_count)}</td><td class="r num">${today(v.id)}</td>
         <td><button class="btn navy" data-act="openShop" data-v="${v.id}">Edit shop &amp; menu</button>
@@ -1140,7 +1179,7 @@ function appsView() {
       <tr><th>Name on UMakan</th><th>Registered business</th><th>SSM no.</th><th>Owner</th><th>Login phone</th><th>Location</th><th>Food</th><th>Applied</th><th></th></tr>
       ${pending.map(a => `<tr>
         <td class="wrap-cell"><b>${esc(a.display_name)}</b></td><td class="wrap-cell">${esc(a.business_name)}</td><td class="num">${esc(a.ssm_number)}</td><td class="wrap-cell">${esc(a.owner_name)}</td>
-        <td class="num">${esc(fmtMyPhone(a.phone))}</td><td class="wrap-cell">${esc(a.location)}</td><td>${esc(a.category)}</td>
+        <td class="num">${esc(fmtMyPhone(a.phone))}</td><td class="wrap-cell">${esc(a.location)}<br><span class="small muted">${esc(campusName(a.campus_id))}</span></td><td>${esc(a.category)}</td>
         <td class="small muted">${day(a.created_at)} ${hhmm(a.created_at)}</td>
         <td><button class="btn ok" data-act="approveApp" data-v="${a.id}">Approve</button>
             <button class="btn danger" data-act="rejectApp" data-v="${a.id}">Reject</button></td></tr>`).join('')}
@@ -1204,6 +1243,7 @@ function shopView() {
     <div class="shopform">
       <div class="field"><label for="f-shop-name">Name displayed on UMakan</label><div class="input"><input id="f-shop-name" maxlength="60" value="${esc(f.name)}"></div></div>
       <div class="field"><label for="f-shop-place">Where it is</label><div class="input"><input id="f-shop-place" maxlength="80" value="${esc(f.place)}"></div></div>
+      ${S.campuses.length > 1 ? `<div class="field"><label for="f-shop-campus">Campus</label><div class="input"><select id="f-shop-campus" style="border:0;background:transparent;flex:1;min-width:0;font:inherit;padding:10px 0">${campusOptions(f.campus)}</select></div></div>` : ''}
       <div class="field"><label for="f-shop-category">Category</label><div class="input"><input id="f-shop-category" maxlength="30" list="cats" value="${esc(f.category)}"></div>
         <datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
       <div class="field"><label for="f-shop-prepmin">Prep from (min)</label><div class="input"><input id="f-shop-prepmin" class="num" type="number" min="1" max="120" value="${esc(f.prep_min)}"></div></div>
@@ -1219,7 +1259,7 @@ function shopView() {
       <div class="field"><label for="f-loc-lat">Latitude</label><div class="input"><input id="f-loc-lat" class="num" inputmode="decimal" placeholder="3.1209" value="${esc(S.locForm.lat)}"></div></div>
       <div class="field"><label for="f-loc-lng">Longitude</label><div class="input"><input id="f-loc-lng" class="num" inputmode="decimal" placeholder="101.6538" value="${esc(S.locForm.lng)}"></div></div>
       <button class="btn" type="submit">Save location</button>
-      <a class="link" style="align-self:center" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.place + ', Universiti Malaya')}">Find on Google Maps ↗</a>
+      <a class="link" style="align-self:center" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.place + ', ' + campusName(v.campus_id))}">Find on Google Maps ↗</a>
     </div>
     <p class="small faint" style="padding:0 16px 14px">In Google Maps, right-click the shop’s exact spot and click the numbers at the top of the menu to copy them, then paste here. You can paste both at once into Latitude.</p>
     ${S.locForm.err ? `<p class="err" role="alert" style="padding:0 16px 14px">${esc(S.locForm.err)}</p>` : ''}
@@ -1588,7 +1628,7 @@ document.addEventListener('click', e => {
       if (v === 'fees') { S.noRiderForm = {}; S.feeForm = feeFormFrom(S.settings); render(); reloadSoon(['settings', 'feelog']); }
       if (v === 'team') reloadSoon(['team']);
       if (v === 'system') reloadSoon(['system']);
-      if (v === 'locations') act(async () => { await Promise.all([loadVendors(), loadDrops(), loadSettings()]); await loadDists(); render(); });
+      if (v === 'locations') act(async () => { await Promise.all([loadVendors(), loadCampuses(), loadDrops(), loadSettings(), loadRunners()]); await loadDists(); render(); });
       break;
     case 'openOrder': openOrder(v); break;
     case 'openReport': openReport(v); break;
@@ -1646,8 +1686,18 @@ document.addEventListener('click', e => {
                   run: () => act(async () => { await call(sb.from('menu_items').update({ deleted_at: new Date().toISOString() }).eq('id', v));
                                                S.sheet = null; await loadShopMenu(); render(); }, `${it.name} removed`) };
       render(); break; }
+    case 'editCampus': { const c = S.campuses.find(x => x.id === v); S.campusForm = { id: c.id, name: c.name, lat: c.lat, lng: c.lng, err: '' };
+      render(); document.getElementById('f-campus-name')?.focus(); break; }
+    case 'campusCancel': S.campusForm = blankCampus(); render(); break;
+    case 'campusActive': { const c = S.campuses.find(x => x.id === v), on = !c.is_active;
+      const shown = S.drops.filter(d => d.campus_id === v && d.is_active).length, shops = S.vendors.filter(s => s.campus_id === v && s.is_active).length;
+      S.sheet = { kind: 'confirm', title: `${on ? 'Open' : 'Close'} ${c.name}?`, yes: on ? 'Open campus' : 'Close campus',
+        body: on ? `Buyers there can order straight away. It has ${shown} location${shown === 1 ? '' : 's'} and ${shops} shop${shops === 1 ? '' : 's'} on the app.${shown && shops ? '' : ' Add at least one of each first, or buyers will find nothing.'}${S.campuses.filter(x => x.is_active).length === 1 ? ' Riders and shops signing up with an older app or page will be asked to update, because they now have to choose a campus.' : ''}`
+                 : 'Its shops and locations disappear from the buyer app until you open it again. Orders already placed carry on.',
+        run: () => act(async () => { await call(sb.rpc('admin_save_campus', { p_id: c.id, p_name: c.name, p_lat: c.lat, p_lng: c.lng, p_active: on })); S.sheet = null; await loadCampuses(); render(); }, `${c.name} is ${on ? 'open' : 'closed'}`) };
+      render(); break; }
     case 'editDrop': { const d = S.drops.find(x => x.id === v);
-      S.dropForm = { id: d.id, name: d.name, type: d.type, lat: d.lat ?? '', lng: d.lng ?? '', active: d.is_active, err: '' };
+      S.dropForm = { id: d.id, campus: d.campus_id, name: d.name, type: d.type, lat: d.lat ?? '', lng: d.lng ?? '', active: d.is_active, err: '' };
       render(); document.getElementById('drop-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('f-drop-name')?.focus(); break; }
     case 'discCancel': S.discForm = blankDisc(); render(); break;
     case 'discEdit': { const c = S.discounts.codes.find(x => x.id === v), s = x => x == null ? '' : String(x);
@@ -1658,7 +1708,7 @@ document.addEventListener('click', e => {
     case 'dropCancel': S.dropForm = blankDrop(); render(); break;
     case 'dropActive': { const d = S.drops.find(x => x.id === v), on = !d.is_active;
       if (on && d.lat == null) {   // no pin, no distance, no delivery fee: set the pin first
-        S.dropForm = { id: d.id, name: d.name, type: d.type, lat: '', lng: '', active: true, err: 'Set this location’s map pin first, then save to show it to buyers.' };
+        S.dropForm = { id: d.id, campus: d.campus_id, name: d.name, type: d.type, lat: '', lng: '', active: true, err: 'Set this location’s map pin first, then save to show it to buyers.' };
         render(); document.getElementById('drop-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('f-drop-lat')?.focus(); break;
       }
       const run = () => act(async () => {
@@ -1708,13 +1758,19 @@ document.addEventListener('input', e => {
     const ex = document.getElementById('fee-example');
     if (ex) ex.innerHTML = feeExample(S.feeForm);   // update the example without redrawing the form
   }
-  const dropField = { 'f-drop-name': 'name', 'f-drop-type': 'type', 'f-drop-lat': 'lat', 'f-drop-lng': 'lng' }[id];
+  const dropField = { 'f-drop-name': 'name', 'f-drop-type': 'type', 'f-drop-lat': 'lat', 'f-drop-lng': 'lng', 'f-drop-campus': 'campus' }[id];
   if (dropField && S.dropForm) {
     const both = (id === 'f-drop-lat' || id === 'f-drop-lng') && val.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
     if (both) { S.dropForm.lat = both[1]; S.dropForm.lng = both[2]; e.target.blur(); render(); document.getElementById('f-drop-lng')?.focus(); }
     else S.dropForm[dropField] = val;
   }
   if (id === 'f-drop-active' && S.dropForm) S.dropForm.active = e.target.checked;
+  if (id === 'f-shop-campus' && S.shopForm) S.shopForm.campus = val;
+  if (e.target.dataset.campus && S.campusForm) {
+    const both = e.target.dataset.campus !== 'name' && val.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (both) { S.campusForm.lat = both[1]; S.campusForm.lng = both[2]; e.target.blur(); render(); document.getElementById('f-campus-lng')?.focus(); }
+    else S.campusForm[e.target.dataset.campus] = val;
+  }
   if (e.target.dataset.disc && S.discForm) {
     const k = e.target.dataset.disc;
     S.discForm[k] = e.target.type === 'checkbox' ? e.target.checked : val;
@@ -1762,6 +1818,14 @@ document.addEventListener('change', e => {
     return;
   }
   if (el.id === 'f-team-role') { S.teamForm.role = el.value; return; }
+  if (el.id === 'f-campus-sel') { S.campusSel = el.value; S.dropForm = blankDrop(); S.distShop = S.vendors.find(v => v.campus_id === el.value)?.id ?? null; render(); return; }
+  if (el.dataset.runnerCampus) {
+    const r = S.runners.find(x => x.user_id === el.dataset.runnerCampus), to = el.value;
+    el.value = r.campus_id;
+    S.sheet = { kind: 'confirm', title: `Move ${r.full_name} to ${campusName(to)}?`, yes: 'Move rider', body: 'From now on they only see jobs at that campus. Check their matric card is from there.',
+                run: () => act(async () => { await call(sb.rpc('admin_set_runner_campus', { p_runner: r.user_id, p_campus: to })); S.sheet = null; await loadRunners(); render(); }, `${r.full_name} moved to ${campusName(to)}`) };
+    render(); return;
+  }
   if (el.id === 'f-dist-shop') { S.distShop = el.value; render(); return; }
   if (!el.dataset.dist) return;
   const r = S.dists.find(x => x.vendor_id === S.distShop && x.drop_point_id === el.dataset.dist);
@@ -1833,7 +1897,7 @@ document.addEventListener('submit', async e => {
     s.err = '';
     try {
       await call(sb.rpc('admin_update_vendor', { p_vendor: S.shopId, p_name: s.name, p_place: s.place, p_category: s.category,
-                                                 p_prep_min: parseInt(s.prep_min, 10), p_prep_max: parseInt(s.prep_max, 10) }));
+                                                 p_prep_min: parseInt(s.prep_min, 10), p_prep_max: parseInt(s.prep_max, 10), p_campus: s.campus }));
       await loadVendors(); render(); toast('Shop details saved. Buyers see the change straight away.');
     } catch (err) { s.err = friendly(err); render(); }
   }
@@ -1884,6 +1948,18 @@ document.addEventListener('submit', async e => {
       } };
     render();
   }
+  if (f === 'campus') {
+    const c = S.campusForm, lat = parseFloat(c.lat), lng = parseFloat(c.lng), name = c.name.trim();
+    c.err = name.length < 3 ? 'Enter the campus’s full name, e.g. Universiti Sains Malaysia.' : Number.isNaN(lat) || Number.isNaN(lng) ? 'Enter both latitude and longitude, e.g. 5.3560 and 100.3020.' : '';
+    if (c.err) { render(); return; }
+    try {
+      const id = await call(sb.rpc('admin_save_campus', { p_id: c.id, p_name: name, p_lat: lat, p_lng: lng, p_active: null }));
+      const made = !c.id;
+      S.campusForm = blankCampus(); document.activeElement?.blur();
+      if (made) { S.campusSel = id; S.dropForm = blankDrop(); S.distShop = null; }
+      await loadCampuses(); render(); toast(made ? `${name} added. Add its locations below.` : `${name} saved`);
+    } catch (err) { c.err = friendly(err); render(); }
+  }
   if (f === 'disc') {
     const d = S.discForm, num = x => String(x).trim() === '' ? null : Number(x), bad = x => Number.isNaN(num(x));
     d.err = ['value', 'max_off', 'min_food', 'max_uses', 'per_buyer'].some(k => bad(d[k])) ? 'Use plain numbers, e.g. 3 or 3.50.'
@@ -1903,7 +1979,7 @@ document.addEventListener('submit', async e => {
     if (d.name.trim().length < 3) { d.err = 'Give the location a name buyers will recognise, e.g. KK10 – Kolej Kediaman Kesepuluh (Tun Ahmad Zaidi).'; render(); return; }
     if (Number.isNaN(lat) || Number.isNaN(lng)) { d.err = 'Enter both latitude and longitude, e.g. 3.1209 and 101.6538.'; render(); return; }
     try {
-      await call(sb.rpc('admin_save_drop_point', { p_id: d.id, p_type: d.type, p_name: d.name, p_lat: lat, p_lng: lng, p_active: d.active }));
+      await call(sb.rpc('admin_save_drop_point', { p_id: d.id, p_type: d.type, p_name: d.name, p_lat: lat, p_lng: lng, p_active: d.active, p_campus: d.campus }));
       const added = !d.id, name = d.name.trim();
       S.dropForm = blankDrop(); document.activeElement?.blur();
       await loadDrops(); await loadDists(); render();

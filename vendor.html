@@ -175,7 +175,8 @@ const S = {
   loading: true,
   auth: { mode: new URLSearchParams(location.search).has('register') ? 'register' : 'login',   // vendor.html?register opens the registration form
           step: 'phone', phone: '', code: '', norm: '', err: '', busy: false },
-  apply: { business: '', display: '', ssm: '', owner: '', location: '', category: '', other: '', agree: false, err: '', busy: false },
+  campuses: [],   // open campuses, for the sign-up form
+  apply: { business: '', display: '', ssm: '', owner: '', campus: '', location: '', category: '', other: '', agree: false, err: '', busy: false },
   account: null, vendorId: null, vendor: null,
   settings: { vendor_rate: 0.1, buyer_rate: 0, vendor_accept_seconds: 180 },
   orders: [], lines: {}, menu: [], reviews: [],
@@ -363,6 +364,9 @@ async function boot() {
     if (vs.length) {
       let saved = null; try { saved = localStorage.getItem('umakan.vendor'); } catch {}
       await selectVendor((vs.find(v => v.vendor_id === saved) || vs[0]).vendor_id);
+    } else {
+      S.campuses = await call(sb.from('campuses').select('id,name').eq('is_active', true).order('name'));
+      if (S.campuses.length === 1) S.apply.campus = S.campuses[0].id;
     }
   } catch (e) { toast(friendly(e), true); }
   S.loading = false; render();
@@ -388,7 +392,7 @@ function teardown() {
   if (announcements) { sb.removeChannel(announcements); announcements = null; }
   Object.assign(S, { account: null, vendorId: null, vendor: null, orders: [], lines: {}, menu: [], reviews: [], unseen: 0, sheet: null,
                      auth: { mode: 'login', step: 'phone', phone: '', code: '', norm: '', err: '', busy: false },
-                     apply: { business: '', display: '', ssm: '', owner: '', location: '', category: '', other: '', agree: false, err: '', busy: false } });
+                     apply: { business: '', display: '', ssm: '', owner: '', campus: '', location: '', category: '', other: '', agree: false, err: '', busy: false } });
   updateTitle(); syncRing(); ScreenAwake.keep(false);
 }
 sb.auth.onAuthStateChange((event, session) => {
@@ -472,6 +476,9 @@ function applyView() {
     <div class="field"><label for="f-ap-phone">Mobile number for signing in</label>
       <div class="input readonly"><input id="f-ap-phone" value="${esc(phone)}" readonly aria-describedby="ap-phone-note"></div>
       <p id="ap-phone-note" class="small faint">Verified in step 1. You’ll use this number to sign in to the vendor console.</p></div>
+    <div class="field"><label for="f-ap-campus">Campus</label>
+      <div class="input"><select id="f-ap-campus"><option value="" ${f.campus ? '' : 'selected'} disabled>Choose your campus</option>
+        ${S.campuses.map(c => `<option value="${c.id}" ${f.campus === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div>
     <div class="field"><label for="f-ap-location">Shop location on campus</label>
       <div class="input"><input id="f-ap-location" maxlength="80" placeholder="e.g. Food Court, Main Library, Block A" value="${esc(f.location)}"></div></div>
     <div class="field"><label for="f-ap-category">Type of food</label>
@@ -756,6 +763,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'f-ap-category') { S.apply.category = e.target.value; render(); document.getElementById('f-ap-other')?.focus(); }
+  if (e.target.id === 'f-ap-campus') S.apply.campus = e.target.value;
   if (e.target.id === 'f-ap-agree') S.apply.agree = e.target.checked;
 });
 
@@ -788,13 +796,14 @@ document.addEventListener('submit', async e => {
     if (p.display.trim().length < 2) return fail('Enter the shop name buyers will see on UMakan.');
     if (!SSM_RE.test(ssm)) return fail('Enter your SSM registration number, e.g. 202301012345 or 001234567-X.');
     if (p.owner.trim().length < 2) return fail('Enter the owner’s full name as in their IC.');
+    if (!p.campus) return fail('Choose the campus your shop is at.');
     if (p.location.trim().length < 2) return fail('Enter where your shop is on campus.');
     if (category.length < 2) return fail(p.category === 'Other' ? 'Describe the kind of food you sell.' : 'Choose the kind of food you sell.');
     if (!p.agree) return fail('Tick the box to confirm your details.');
     p.err = ''; p.busy = true; render();
     try {
       await call(sb.rpc('apply_as_vendor', { p_business_name: p.business, p_display_name: p.display, p_ssm_number: ssm, p_owner_name: p.owner,
-                                             p_location: p.location, p_category: category }));
+                                             p_location: p.location, p_category: category, p_campus: p.campus }));
       S.account = await call(sb.rpc('my_account'));
       p.busy = false; render(); toast('Application sent. UMakan ops will review it.');
     } catch (err) { p.busy = false; fail(friendly(err)); }
